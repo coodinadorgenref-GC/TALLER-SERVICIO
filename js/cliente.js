@@ -144,8 +144,13 @@
         ${danos.map(x => `<div class="dn"><span class="no" aria-hidden="true">${x.i + 1}</span><div><b>${esc(x.m.t)}</b>${x.m.n ? `<p>${esc(x.m.n)}</p>` : ''}${thumbs(fx(x.m), 'Foto del detalle ' + (x.i + 1))}</div></div>`).join('')}` : ''}`, true);
   }
   function pie(o) {
-    const a = datosAg(o.suc);
-    return `<footer class="foot">${esc(a.n || o.suc)}${a.t ? ' · Tel. ' + esc(a.t) : ''}<br>Enlace personal: no lo compartas.</footer>`;
+    const a = datosAg(o.suc), w = String(a.w || '').replace(/\D/g, ''), L = [];
+    L.push(esc(a.n || o.suc) + (a.t ? ' · Tel. ' + esc(a.t) : ''));
+    if (a.d) L.push(esc(a.d));
+    if (a.h) L.push('Horario: ' + esc(a.h));
+    const ct = [w ? `<a href="https://wa.me/${w.length === 10 ? '52' + w : w}" rel="noopener">WhatsApp</a>` : '', a.m ? `<a href="mailto:${esc(a.m)}">${esc(a.m)}</a>` : ''].filter(Boolean);
+    if (ct.length) L.push(ct.join(' · '));
+    return `<footer class="foot">${L.join('<br>')}<br>Enlace personal: no lo compartas.</footer>`;
   }
 
   /* ---------- Render ---------- */
@@ -229,7 +234,7 @@
     try {
       const r = await api.taller({ action: 'verOrden', folio: FOLIO, tok: TOK });
       if (!r.success) return fallo('No pudimos abrir tu orden', r.message || 'Pide a tu taller que te envíe un enlace nuevo.');
-      O = r.orden; O.fotos = O.fotos || {}; vista();
+      O = r.orden; O.fotos = O.fotos || {}; if (O.contacto) window.CONTACTO_PUB = { [O.suc]: O.contacto }; vista();
     } catch { fallo('Sin conexión', 'Revisa tu internet e intenta de nuevo en unos segundos.'); }
   }
   cargar();
