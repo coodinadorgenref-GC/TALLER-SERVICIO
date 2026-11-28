@@ -898,3 +898,23 @@ html,body{background:#fff!important}#print{background:#fff}
 #print .o_fo table.o_fr .o_fs{height:36px}#print .o_fo table.o_fr .o_fl{border-top:1px solid #000;font-weight:400;font-size:8px;margin-bottom:3px}
 #print .o_fo tr{page-break-inside:avoid}
 }
+
+/* ===== v60 · Citas: encabezado del modal, alineación, selector de hora y bloque exacto en la agenda ===== */
+.sh-h.sh-t{justify-content:space-between;align-items:center;gap:8px}.sh-h.sh-t .h{margin:0;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g2.al{align-items:end}.f .nw{white-space:nowrap}
+.fch{display:flex;gap:6px;align-items:stretch}.fch input{flex:1;min-width:0}.fch .medb{min-height:44px;padding:0 14px;flex:none}
+.hgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin-top:4px}
+.hb{min-height:44px;padding:0 6px;border:1px solid #94A3B8;border-radius:8px;background:#fff;color:var(--tx);font:600 14px "Fira Sans",sans-serif;cursor:pointer;position:relative}
+.hb.on{background:#154B94;border-color:#154B94;color:#fff}.hb:disabled{opacity:.35;cursor:not-allowed}
+.hb.occ::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#CA8A04}
+.hgr.hm{grid-template-columns:repeat(4,1fr);margin-top:8px}
+.hsel{margin-top:8px;font-size:13.5px;color:var(--tx)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ctag{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:#F8FAFC;font-size:12.5px}
+.ctag-h{flex:1 0 100%;font-weight:700;color:#334155}.ctag-i{padding:3px 8px;border-radius:999px;background:#E0F2FE;color:#075985;font-weight:600}
+.ctag-w{flex:1 0 100%;color:#92400E;background:#FEF3C7;border-radius:8px;padding:6px 8px;font-weight:600}
+.btn.big{min-height:52px;font-size:16px;width:100%}
+.cita[data-a]{cursor:pointer}.cita[data-a]:focus-visible{outline:3px solid #154B94;outline-offset:2px}
+.tl-b{margin-left:calc(1px + var(--o,0)*var(--sw));margin-right:calc(1px + var(--r,0)*var(--sw))}
+html.dark .hb{background:#0f172a;color:var(--tx);border-color:#334155}html.dark .hb.on{background:#2563EB;border-color:#2563EB;color:#fff}
+html.dark .ctag{background:#162032}html.dark .ctag-h{color:#CBD5E1}html.dark .ctag-i{background:#0c2d45;color:#bae6fd}html.dark .ctag-w{background:#3b3414;color:#FDE68A}
