@@ -14,12 +14,15 @@ const PUESTOS=[['JEFE DE TALLER','Jefes de taller','Jefe de taller','jefe'],['AS
 const LEG=['Valladolid','Tizimín','Kantunilkin'];   // sucursales de la versión anterior
 const LOGO_BASE='https://coodinadorgenref-gc.github.io/CATALOGO-DE-INVENTARIO/logo-';
 const multi=a=>a==='TODAS'||/^ZONA /.test(a||'');
-// Días que se trabajan por sucursal: L-V siempre; sábado (s) y domingo (d): 1 = día completo, 0.5 = medio día, 0 = no se trabaja. Una sucursal que no esté en la tabla no tiene restricción.
+// Horario por sucursal. Valores por día: 1 = día completo, 0.5 = medio día, 0 = no se trabaja. Cada agencia lo edita en Configuración (S.horarios);
+// mientras no lo haya editado se usa esta tabla inicial (L-V completos). Una sucursal sin horario no tiene restricción.
 const DIAS_LAB={'BAJAJ CANCUN':{s:.5,d:0},'BAJAJ TIZIMIN':{s:.5,d:0},'BAJAJ VALLADOLID':{s:.5,d:0},'CARABELA V1':{s:.5,d:0},'CAUCEL VENTO':{s:1,d:.5},'SUZUKI TIZIMIN':{s:.5,d:0},'SUZUKI VALLADOLID':{s:.5,d:0},'TICUL VENTO':{s:.5,d:.5},'TIZIMIN VENTO':{s:1,d:.5},'UMAN VENTO':{s:.5,d:0},'PISTE VENTO':{s:.5,d:0},'PISTE MUEBLES':{s:1,d:.5}};
-const MEDIO_DIA_FIN=14*60;   // en un día de medio día se agenda hasta las 2:00 pm (ajustable)
 const DIAS_N=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-const diaLab=(suc,f)=>{const t=DIAS_LAB[suc];if(!t||!f)return 1;const w=new Date(f+'T12:00:00').getDay();return w===6?t.s:w===0?t.d:1};
-const diaMsg=(suc,f)=>diaLab(suc,f)>0?'':suc+' no trabaja los '+DIAS_N[new Date(f+'T12:00:00').getDay()]+'s.';
+// w = [dom, lun, mar, mié, jue, vie, sáb]; m = hora hasta la que se atiende en medio día; f = días feriados o de descanso [{d:'AAAA-MM-DD', n:'motivo'}]
+const horDe=suc=>{let h=null;try{h=typeof S!=='undefined'&&S&&S.horarios&&S.horarios[suc]}catch(e){}if(h&&Array.isArray(h.w)&&h.w.length===7)return h;const t=DIAS_LAB[suc];return t?{w:[t.d,1,1,1,1,1,t.s],m:'14:00',f:[]}:null};
+const diaLab=(suc,f)=>{const h=horDe(suc);if(!h||!f)return 1;if((h.f||[]).some(x=>x.d===f))return 0;const v=h.w[new Date(f+'T12:00:00').getDay()];return v==null?1:+v};
+const medioFin=suc=>{const h=horDe(suc),m=String((h&&h.m)||'14:00');return(+m.slice(0,2))*60+(+m.slice(3,5))};
+const diaMsg=(suc,f)=>{if(diaLab(suc,f)>0)return'';const h=horDe(suc),fe=((h&&h.f)||[]).find(x=>x.d===f);return fe?suc+' no trabaja el '+f.split('-').reverse().join('-')+(fe.n?' ('+fe.n+')':'')+'.':suc+' no trabaja los '+DIAS_N[new Date(f+'T12:00:00').getDay()]+'s.'};
 const permitidas=a=>a==='TODAS'?AGENCIAS_TALLER:/^ZONA /.test(a)?AGENCIAS_TALLER.filter(x=>(ZONA_AG[x]||'VALLADOLID')===a.slice(5)):[a];
 const logoDe=a=>{a=String(a||'').toUpperCase();return a.includes('PISTE MUEBLES')||a.includes('BAJAJ')?'bajaj':a.includes('SUZUKI')?'suzuki':a.includes('VENTO')?'vento':'carabela'};
 const TIPOS={SC:'Servicio cupón',SP:'Servicio preventivo',SB:'Servicio básico',SM:'Servicio mayor',SR:'Servicio de reparación',G:'Garantía',SD:'Servicio de diagnóstico'};

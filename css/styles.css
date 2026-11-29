@@ -934,3 +934,7 @@ html.dark .pre-i{background:#0f172a}html.dark .ctpre-n{color:#5EEAD4}
 .agcl{background:#FEE2E2;color:#991B1B}.agmd{background:#FEF3C7;color:#92400E}
 html.dark .tl-s:disabled{background:repeating-linear-gradient(135deg,#1e293b 0 6px,#0f172a 6px 12px)}
 html.dark .agcl{background:#4c1d1d;color:#FCA5A5}html.dark .agmd{background:#3b3414;color:#FDE68A}
+
+/* ===== v66 · Horario de la sucursal en Configuración ===== */
+.hrf{display:flex;flex-direction:column;gap:6px;margin:4px 0}.hrf-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:#F8FAFC}
+.fch input[type=date]{max-width:170px}html.dark .hrf-i{background:#162032}
