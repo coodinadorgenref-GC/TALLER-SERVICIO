@@ -927,3 +927,14 @@ html.dark .ctag{background:#162032}html.dark .ctag-h{color:#CBD5E1}html.dark .ct
 .pre-i textarea{min-height:52px}.pre-i .medb{white-space:normal;text-align:left;height:auto;padding:6px 12px;border-radius:12px;line-height:1.25}
 .ctps{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;margin-top:4px}.ctpre-n{font-size:12.5px;font-weight:600;color:#0F766E}
 html.dark .pre-i{background:#0f172a}html.dark .ctpre-n{color:#5EEAD4}
+
+/* ===== v65 · Días que trabaja cada sucursal ===== */
+.tl-s:disabled{background:repeating-linear-gradient(135deg,#E2E8F0 0 6px,#F1F5F9 6px 12px);cursor:not-allowed}
+.agcl,.agmd{margin:6px 0;padding:8px 10px;border-radius:8px;font-weight:600;font-size:13.5px}
+.agcl{background:#FEE2E2;color:#991B1B}.agmd{background:#FEF3C7;color:#92400E}
+html.dark .tl-s:disabled{background:repeating-linear-gradient(135deg,#1e293b 0 6px,#0f172a 6px 12px)}
+html.dark .agcl{background:#4c1d1d;color:#FCA5A5}html.dark .agmd{background:#3b3414;color:#FDE68A}
+
+/* ===== v66 · Horario de la sucursal en Configuración ===== */
+.hrf{display:flex;flex-direction:column;gap:6px;margin:4px 0}.hrf-i{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px;background:#F8FAFC}
+.fch input[type=date]{max-width:170px}html.dark .hrf-i{background:#162032}
