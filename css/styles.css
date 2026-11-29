@@ -918,3 +918,6 @@ html,body{background:#fff!important}#print{background:#fff}
 .tl-b{margin-left:calc(1px + var(--o,0)*var(--sw));margin-right:calc(1px + var(--r,0)*var(--sw))}
 html.dark .hb{background:#0f172a;color:var(--tx);border-color:#334155}html.dark .hb.on{background:#2563EB;border-color:#2563EB;color:#fff}
 html.dark .ctag{background:#162032}html.dark .ctag-h{color:#CBD5E1}html.dark .ctag-i{background:#0c2d45;color:#bae6fd}html.dark .ctag-w{background:#3b3414;color:#FDE68A}
+
+/* ===== v61 · Mano de obra: descripciones sugeridas por concepto ===== */
+.q2g .g-dms{grid-column:1/-1}.g-dms .medb{white-space:normal;text-align:left;height:auto;padding:6px 12px;border-radius:12px;line-height:1.25}
