@@ -181,7 +181,7 @@ function pintaFaltas(o){if(!o)return;if(o.enCita){const ft=document.querySelecto
   ['marca','modelo','anio','vin','km','comb'].forEach(k=>document.querySelectorAll('#drawer [data-p="'+k+'"]').forEach(e=>{const m=ks.includes(k);e.classList.toggle('miss',m);if(m)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');const l=e.closest('label');if(l)l.classList.toggle('miss',m)}));
   const ft=document.querySelector('#drawer .dft');if(ft)ft.innerHTML=foot(o);
   const nb=document.querySelector('#drawer .drh .nxt');if(nb){nb.disabled=!!b;nb.title=b||'Siguiente etapa: '+(ETAPAS[idx(n)]||[])[1]}}
-function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa la orden de la cita a Recepción (Siguiente)';const i=idx(o.etapa),j=idx(dest);if(j<i&&o.auth&&dest!=='taller')return'El cliente ya firmó la autorización: solo se puede regresar a Taller para trabajarlo';if(j<=i)return'';
+function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa la orden de la cita a Recepción (Siguiente)';if(o.etapa==='entregado'&&dest!=='entregado')return'La orden ya fue entregada: no puede regresar a etapas anteriores';const i=idx(o.etapa),j=idx(dest);if(j<i&&o.auth&&dest!=='taller')return'El cliente ya firmó la autorización: solo se puede regresar a Taller para trabajarlo';if(j<=i)return'';
   if(o.etapa==='recepcion'){autoMarca(o);
     const fv=vehFalta(o).map(x=>x[1]);
     if(!String(o.cliente||'').trim())return'Captura el cliente (Unidad)';
@@ -255,8 +255,8 @@ const ICU='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="c
 const bd=(c,i,t,n)=>`<span class="bd ${c}" title="${t}" role="img" aria-label="${t}">${i}${n?`<b>${n}</b>`:''}</span>`;
 function card(o){const n=sig(o),b=n?puede(o,n):'',pend=o.lineas.filter(l=>l.st==='pend').length,ur=o.chk.filter(c=>c.e==='ur').length,np=o.inv.filter(i=>i.p).length,
   gf=nRecep(o)>0,U=UI(),cc=!!U.cc[o.folio],pn=!!U.pin[o.folio];
-  return`<article class="card k${cc?' cc':''}${pn?' pn':''}" data-a="abrir" data-f="${o.folio}" tabindex="0" ${desk()?'draggable="true"':''} aria-label="Orden ${o.folio}">
-  <div class="row kh"${desk()?' title="Arrastra el folio para mover la orden a otra etapa"':''}><span class="fol">${esc(o.folio)}</span><span class="kc"><button type="button" class="kb pb${pn?' on':''}" data-a="pin" data-f="${esc(o.folio)}" aria-pressed="${pn}" aria-label="${pn?'Quitar la orden fijada':'Fijar la orden'}" title="${pn?'Quitar fijado':'Fijar orden'}">${ICP}</button><button type="button" class="kb xb" data-a="ccard" data-f="${esc(o.folio)}" aria-expanded="${!cc}" aria-label="${cc?'Expandir':'Contraer'} la orden" title="${cc?'Expandir':'Contraer'} orden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span></div>
+  return`<article class="card k${cc?' cc':''}${pn?' pn':''}" data-a="abrir" data-f="${o.folio}" tabindex="0" ${desk()&&o.etapa!=='entregado'?'draggable="true"':''} aria-label="Orden ${o.folio}">
+  <div class="row kh"><span class="fol">${esc(o.folio)}</span><span class="kc"><button type="button" class="kb pb${pn?' on':''}" data-a="pin" data-f="${esc(o.folio)}" aria-pressed="${pn}" aria-label="${pn?'Quitar la orden fijada':'Fijar la orden'}" title="${pn?'Quitar fijado':'Fijar orden'}">${ICP}</button><button type="button" class="kb xb" data-a="ccard" data-f="${esc(o.folio)}" aria-expanded="${!cc}" aria-label="${cc?'Expandir':'Contraer'} la orden" title="${cc?'Expandir':'Contraer'} orden"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span></div>
   <div class="row wrap kch"><span class="chip">${TIPOS[o.tipo]}</span>${conCita(o)?'<span class="chip g">Con cita</span>':''}</div>
   <div class="ki">${bd(o.cliente?'ok':'',ICU,o.cliente?'Cliente capturado':'Falta el cliente')}${bd(gf?'ok':'',IC.cam,gf?'Fotos de ingreso tomadas':'Faltan fotos de ingreso')}${bd(np===32?'ok':'',ICC,'Inventario '+np+'/32')}${ur?bd('al',IC.fa,ur+' urgente'+(ur>1?'s':''),ur):''}${pend?bd('wa',IC.at,pend+' por autorizar',pend):''}${o.auth?bd('ok',IC.ok,'El cliente autorizó desde el enlace'):''}${o.espRef?bd('wa',IC.at,'Esperando refacciones'):''}${o.ret?bd('al',IC.fa,'Orden retrasada'):''}${alertaH(o,!cc)}</div>
   <div class="kn">${esc(o.cliente||'Sin cliente')}</div><div class="kv">${esc([o.marca,o.modelo].filter(Boolean).join(' ')||'Sin modelo')}${o.anio?' '+esc(o.anio):''}</div>${o.placas?`<div class="kv pl">${esc(o.placas)}</div>`:''}<div class="kv">${esc(o.mec||'Sin técnico')}${o.bahia?' · Bahía '+o.bahia:''}</div>
@@ -565,6 +565,8 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!CTD||!t.dataset&&
 const moBusca=q=>{const w=moNorm(q).split(/\s+/).filter(Boolean);return(S.mo||[]).filter(m=>{const h=moNorm(m.s+' '+m.c+' '+(m.d||[]).join(' '));return w.every(x=>h.includes(x))}).slice(0,8).map(m=>({sku:m.s,nombre:m.c,_mo:m}))};
 const moChips=(l,i)=>{const m=moDe(l);return m&&m.d&&m.d.length?`<div class="f g-dms"><span>Descripciones sugeridas · toca para usar</span><div class="medch">${m.d.map((t,k)=>`<button type="button" class="medb" data-a="dmpick" data-i="${i}" data-k="${k}">${esc(t)}</button>`).join('')}</div></div>`:''};
 async function leeMO(f){if(!f&&S.moT&&Date.now()-S.moT<6e5)return;try{const r=await api.taller({action:'listarManoObra'});if(r&&r.success&&Array.isArray(r.mo)){S.mo=r.mo;S.moT=Date.now();save()}}catch{}}
+const edgeOn=()=>{try{return localStorage.getItem('tallerEdge')!=='0'}catch{return true}};
+function cfgEdge(){const on=edgeOn();return`<div class="cfg-g">Panel general</div><div class="row"><button class="btn" data-a="edgetog" aria-pressed="${on}">${on?'Desplazamiento por los bordes: activado':'Desplazamiento por los bordes: desactivado'}</button></div><div class="mut">Con mouse: acerca el cursor al borde izquierdo o derecho del panel y se desplaza solo, sin hacer clic. Se guarda en este dispositivo.</div>`}
 function cfgContacto(){const ag=S.suc;if(!ag)return`<div class="cfg-g">Contacto de la sucursal</div><p class="mut">Elige la agencia (botón junto al engranaje) para ver o capturar sus datos de contacto.</p>`;
   const c=(S.contactos||{})[ag]||{},ed=puedeAdmGer(),f=(id,t,k,x='')=>`<label class="f">${t}<input id="${id}" value="${esc(c[k]||'')}" ${ed?'':'readonly'} ${x} autocomplete="off"></label>`;
   return`<div class="cfg-g">Contacto de la sucursal · ${esc(ag)}</div><p class="mut" style="margin:0">Salen en la orden impresa, en el formato de garantía y en los mensajes de WhatsApp de las citas de esta agencia.${ed?'':' Solo un administrador o gerente puede cambiarlos.'}</p>
@@ -578,6 +580,7 @@ async function subeContactos(){let r='ok';for(const ag of Object.keys(S.contPend
 function cfgGen(){const rol=sesion?(sesion.esAdmin?'Administrador':sesion.esGerente?'Gerente':sesion.esVendedor?'Vendedor':''):'';
   return`<div class="cfg-g">Perfil</div>
 <div class="cfg-c"><b>${esc(sesion?.nombre||sesion?.correo||'—')}</b><span class="mut">${esc(sesion?.correo||'')}${rol?' · '+rol:''}</span><span class="mut">Agencia: ${esc(S.suc||sesion?.agencia||'—')}</span></div>
+${cfgEdge()}
 ${cfgContacto()}
 <div class="cfg-g">Cuenta y versión</div>
 <div class="mut">Pendientes de sincronizar: ${S.dirty.length}</div><div class="mut">${S.inv.length?S.inv.length+' productos en el catálogo':'Sin catálogo cargado'}</div>
@@ -810,6 +813,7 @@ const acts={
  garimp:()=>{const o=D&&O(D);if(o)garImp(o)},
  clonq:d=>{const o=O(d.f);if(!o)return;const tec=o.mec?`<div class="mut">Técnico: <b>${esc(o.mec)}</b> (se respeta el que tenía la orden original).</div>`:`<label class="f">Técnico que trabajará la garantía<input id="gmec" list="gmecs" placeholder="Elige o escribe el técnico" autocomplete="off"></label>${dlColab('gmecs','MECANICO',o)}`;sheet(`<div class="h">Crear orden de garantía</div><div class="mut">Se creará una orden de garantía con los datos del cliente y de la unidad, ligada a <b>${esc(o.folio)}</b>, en la columna Garantía. Después llenas el formato de la marca (${esc(mkG(o.marca)||'sin marca')}) y levantas las evidencias.</div>${tec}<button class="btn pri" data-a="clon" data-f="${esc(o.folio)}">Crear orden de garantía</button><button class="btn" data-a="cerrarx">Cancelar</button>`)},
  cfgt:d=>{cfgT=d.t;acts.cfg({reset:1})},
+ edgetog:()=>{try{localStorage.setItem('tallerEdge',edgeOn()?'0':'1')}catch{}acts.cfg()},
  ctcsave:()=>{if(!puedeAdmGer()||!S.suc)return;const g=i=>(($('#'+i)||{}).value||'').trim().replace(/\s+/g,' '),n=g('ctc-n'),d=g('ctc-d'),t=g('ctc-t'),w=g('ctc-w'),m=g('ctc-m'),h=g('ctc-h');
   if(t&&t.replace(/\D/g,'').length<10)return toast('El teléfono debe tener 10 dígitos','err');if(w&&w.replace(/\D/g,'').length<10)return toast('El WhatsApp debe tener 10 dígitos','err');if(m&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m))return toast('El correo electrónico no es válido','err');
   S.contactos=S.contactos||{};S.contPend=S.contPend||{};S.contactos[S.suc]={n,d,t,w,m,h};S.contPend[S.suc]=1;save();sync();toast('Datos de contacto guardados','ok')},
@@ -939,18 +943,22 @@ function vzMuestra(){const v=visorEl();$('#vz-im').src=VW.L[VW.i];VW.s=1;VW.x=0;
 function abrirVisor(L,i,T){VW.L=L;VW.i=i;VW.T=T;const tt=$('#toast');if(tt)tt.style.display='none';vzMuestra()}
 function cerrarVisor(){const v=$('#visor');if(v)v.hidden=true;navSync()}
 /* arrastrar y soltar: complemento en escritorio */
-/* ---------- v62: el Panel se desplaza arrastrando con clic sostenido (mouse), en horizontal y vertical, incluso sobre las tarjetas.
-   Para mover una orden de etapa se arrastra su encabezado (el folio); en cualquier otro lugar de la tarjeta se desplaza el panel. ---------- */
-(()=>{let kn=null,cl=null,cd=null,x0=0,y0=0,s0=0,t0=0,mv=false,sup=false;
- document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const k=e.target.closest&&e.target.closest('.kan');if(!k)return;if(e.target.closest('button,a,input,select,textarea,label,summary'))return;
-  const c=e.target.closest('.card');if(c&&e.target.closest('.kh'))return;
-  if(c&&c.draggable){cd=c;c.draggable=false}
-  kn=k;cl=e.target.closest('.cl');x0=e.clientX;y0=e.clientY;s0=k.scrollLeft;t0=cl?cl.scrollTop:0;mv=false});
- document.addEventListener('pointermove',e=>{if(!kn)return;const dx=e.clientX-x0,dy=e.clientY-y0;if(!mv&&Math.abs(dx)<4&&Math.abs(dy)<4)return;mv=true;kn.classList.add('pan');kn.scrollLeft=s0-dx;if(cl)cl.scrollTop=t0-dy;e.preventDefault()});
- const fin=()=>{if(cd){cd.draggable=true;cd=null}if(!kn)return;kn.classList.remove('pan');sup=mv;kn=null;cl=null;mv=false;if(sup)setTimeout(()=>{sup=false},0)};
+/* ---------- v47: el Panel se desplaza arrastrando con clic sostenido (mouse) en cualquier espacio que no sea una tarjeta o un botón ---------- */
+(()=>{let kn=null,x0=0,s0=0,mv=false,sup=false;
+ document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const k=e.target.closest&&e.target.closest('.kan');if(!k)return;if(e.target.closest('.card,button,a,input,select,textarea,label,summary'))return;kn=k;x0=e.clientX;s0=k.scrollLeft;mv=false});
+ document.addEventListener('pointermove',e=>{if(!kn)return;const dx=e.clientX-x0;if(!mv&&Math.abs(dx)<4)return;mv=true;kn.classList.add('pan');kn.scrollLeft=s0-dx;e.preventDefault()});
+ const fin=()=>{if(!kn)return;kn.classList.remove('pan');sup=mv;kn=null;mv=false;if(sup)setTimeout(()=>{sup=false},0)};
  document.addEventListener('pointerup',fin);document.addEventListener('pointercancel',fin);
- document.addEventListener('selectstart',e=>{if(kn&&mv)e.preventDefault()});
  document.addEventListener('click',e=>{if(sup){e.stopPropagation();e.preventDefault();sup=false}},true)})();
+/* ---------- v62: el Panel se desplaza solo (sin clic) al acercar el cursor al borde izquierdo o derecho; también mientras se arrastra una orden ---------- */
+(()=>{const on=()=>{try{return localStorage.getItem('tallerEdge')!=='0'}catch{return true}};
+ let raw=0,zt=0,raf=0;const DEMORA=250;
+ const libre=()=>on()&&!document.querySelector('.dr,.ov,.mmenu');
+ const calc=(x,k)=>{const r=k.getBoundingClientRect(),z=Math.max(56,Math.min(120,k.clientWidth*.08)),a=x-r.left,b=r.right-x;if(a>=0&&a<z&&k.scrollLeft>0)return-(1-a/z);if(b>=0&&b<z&&k.scrollLeft<k.scrollWidth-k.clientWidth-1)return 1-b/z;return 0};
+ const paso=()=>{raf=0;const k=document.querySelector('.kan');if(!k||!raw||!libre()){raw=0;return}if(Date.now()-zt>=DEMORA)k.scrollLeft+=raw*16;raf=requestAnimationFrame(paso)};
+ document.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons){raw=0;return}const k=document.querySelector('.kan');if(!k||!libre()){raw=0;return}const r=k.getBoundingClientRect(),v=e.clientY>=r.top&&e.clientY<=r.bottom?calc(e.clientX,k):0;if(v&&!raw)zt=Date.now();raw=v;if(raw&&!raf)raf=requestAnimationFrame(paso)});
+ document.documentElement.addEventListener('mouseleave',()=>{raw=0});addEventListener('blur',()=>{raw=0});
+ document.addEventListener('dragover',e=>{const k=document.querySelector('.kan');if(!k||!on())return;const v=calc(e.clientX,k);if(v)k.scrollLeft+=v*30})})();
 document.addEventListener('dragstart',e=>{const k=e.target.closest&&e.target.closest('.k');if(!k)return;dragF=k.dataset.f;e.dataTransfer.setData('text/plain',dragF);k.classList.add('dg')});
 document.addEventListener('dragend',()=>{dragF=null;document.querySelectorAll('.dg,.over').forEach(x=>x.classList.remove('dg','over'))});
 document.addEventListener('dragover',e=>{const c=e.target.closest&&e.target.closest('.col');if(c&&c.dataset.drop&&dragF){e.preventDefault();c.classList.add('over')}});
@@ -990,6 +998,7 @@ async function sync(){if(!sesion||syncing||!tallerUrl()||!navigator.onLine){if(s
       if(!l){S.orders.push(ro);ch=true;cam.push({f:ro.folio,e:ro.etapa,nuevo:1})}
       else if(aplicaAuth(l,ro)){toast('El cliente autorizó '+l.folio+' desde el enlace','ok');cam.push({f:l.folio,e:l.etapa});if(D===l.folio)chd=true;else ch=true}
       else if((ro.upd||0)>(l.upd||0)&&!S.dirty.includes(l.folio)&&D!==l.folio){const pe=l.etapa;Object.assign(l,ro);ch=true;if(pe!==l.etapa)cam.push({f:l.folio,e:l.etapa})}
+      else if(ro.etapa==='entregado'&&l.etapa!=='entregado'){l.etapa='entregado';if(ro.ent)l.ent=ro.ent;ch=true;cam.push({f:l.folio,e:l.etapa})}
       else if(mergeFotos(l,ro)){if(D===l.folio)chd=true;else ch=true}
       const lx=O(ro.folio);if(autoEtapa(lx)){if(D===lx.folio)chd=true;else ch=true}});
      avisaCambios(cam);sndArmed=true;if(ch)renderMain();if(chd){if(escribiendo())pendDr=true;else{renderDrawer();renderMain()}}}
@@ -1011,7 +1020,7 @@ async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'})
 setInterval(sync,30000);setInterval(()=>{if(view!=='board')return;document.querySelectorAll('.card.k[data-f]').forEach(el=>{const o=O(el.dataset.f),ki=el.querySelector('.ki');if(!o||!ki)return;const a=ki.querySelector('.alr');if(a)a.remove();ki.insertAdjacentHTML('beforeend',alertaH(o,!el.classList.contains('cc')))})},30000);matchMedia('(min-width:700px)').addEventListener('change',()=>{if(view==='board')renderMain()});addEventListener('resize',ajustaKan);setInterval(()=>{pintaSyn();if(pendDr&&!escribiendo()){pendDr=false;renderDrawer()}},2000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- sesión, tema y mantenimiento (estilo REPORTEADOR) ---------- */
-const SK='taller_sesion',APP_BUILD='Taller Carabela · v62 · 28-11-26';
+const SK='taller_sesion',APP_BUILD='Taller Carabela · v63 · 28-11-26';
 const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!(s.duracionSesionMs&&Date.now()-s.loginTime>s.duracionSesionMs))return s}catch{}}return null};
 const borrarSes=()=>{try{sessionStorage.removeItem(SK);localStorage.removeItem(SK)}catch{}};
 const pintaLogin=()=>{$('#login').style.display=sesion?'none':'flex'};
