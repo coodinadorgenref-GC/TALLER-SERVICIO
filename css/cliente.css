@@ -216,3 +216,5 @@ dialog#lb img{position:absolute;inset:56px 8px 8px;width:calc(100% - 16px);heigh
   .lh .r{text-align:right}
   .ln{grid-template-columns:32px 150px minmax(0,1fr) 100px 220px;grid-template-areas:"ic ar de pr au" "mt mt mt mt mt";gap:6px 10px}
 }
+
+.foot a{color:inherit;font-weight:600;text-underline-offset:2px}
