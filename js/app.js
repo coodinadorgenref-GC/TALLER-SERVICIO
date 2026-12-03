@@ -221,7 +221,7 @@ function render(){
   if(view==='rep'&&!puedeRep())view='board';
   document.querySelectorAll('.vn button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));pintaHd();
   renderMain();renderDrawer();navSync()}
-function renderMain(){const old=document.querySelector('.tl'),sl=old&&old.dataset.d===agd?old.scrollLeft:null,kn=document.querySelector('.kan'),ks=kn?kn.scrollLeft:0;$('#app').innerHTML=view==='ag'?agenda():view==='seg'?seguimientos():view==='rep'&&puedeRep()?reporte():board();pintaVista();if(view==='ag')agScroll(sl);const k2=document.querySelector('.kan');if(k2&&ks)k2.scrollLeft=ks;ajustaKan()}
+function renderMain(){const old=document.querySelector('.tl'),sl=old&&old.dataset.d===agd?old.scrollLeft:null,kn=document.querySelector('.kan'),ks=kn?kn.scrollLeft:0;$('#app').innerHTML=view==='ag'?agenda():view==='seg'?seguimientos():view==='man'?manualV():view==='rep'&&puedeRep()?reporte():board();pintaVista();if(view==='ag')agScroll(sl);const k2=document.querySelector('.kan');if(k2&&ks)k2.scrollLeft=ks;ajustaKan()}
 function ajustaKan(){const k=document.querySelector('.kan');if(!k)return;if(!desk()){k.style.height='';return}k.style.height=Math.max(260,innerHeight-(k.getBoundingClientRect().top+scrollY)-12)+'px';const ex=document.documentElement.scrollHeight-innerHeight;if(ex>0)k.style.height=Math.max(260,k.clientHeight-ex)+'px'}
 function renderDrawer(){const el=$('#drawer'),o=D&&O(D),sc=el.querySelector('.dscroll')?.scrollTop||0;
   el.innerHTML=o?drawer(o):'';document.body.classList.toggle('lock',!!o);
@@ -1024,8 +1024,8 @@ async function sync(){if(!sesion||syncing||!tallerUrl()||!navigator.onLine){if(s
       const lx=O(ro.folio);if(autoEtapa(lx)){if(D===lx.folio)chd=true;else ch=true}});
      avisaCambios(cam);sndArmed=true;if(ch)renderMain();if(chd){if(escribiendo())pendDr=true;else{renderDrawer();renderMain()}}}
    else err=r.message||'error al leer las órdenes';
-   try{const c=await api.taller({action:'leerConfig'});if(c&&c.success&&c.config){rxEtapas(c.config);rxGar(c.config);rxContacto(c.config);rxHorarios(c.config);S.tarifas=S.tarifas||{};let ct=false;for(const k in c.config){const m=/^tarifa_mo\|(.+)$/.exec(k);if(m&&!(S.tarPend||{})[m[1]]&&S.tarifas[m[1]]!==Number(c.config[k])){S.tarifas[m[1]]=Number(c.config[k])||0;ct=true}}if(ct&&view==='rep'&&!escribiendo())renderMain()}
-    if(Object.keys(S.tarPend||{}).length)await subeTarifas();if(Object.keys(pendE()).some(k=>pendE()[k]))await subeEtapas();if(S.garFmtPend)await subeGar();if(Object.keys(S.contPend||{}).length)await subeContactos();if(Object.keys(S.horPend||{}).length)await subeHorarios()}catch{}
+   try{const c=await api.taller({action:'leerConfig'});if(c&&c.success&&c.config){rxEtapas(c.config);rxGar(c.config);rxManual(c.config);rxContacto(c.config);rxHorarios(c.config);S.tarifas=S.tarifas||{};let ct=false;for(const k in c.config){const m=/^tarifa_mo\|(.+)$/.exec(k);if(m&&!(S.tarPend||{})[m[1]]&&S.tarifas[m[1]]!==Number(c.config[k])){S.tarifas[m[1]]=Number(c.config[k])||0;ct=true}}if(ct&&view==='rep'&&!escribiendo())renderMain()}
+    if(Object.keys(S.tarPend||{}).length)await subeTarifas();if(Object.keys(pendE()).some(k=>pendE()[k]))await subeEtapas();if(S.garFmtPend)await subeGar();if(S.manualPend)await subeManual();if(Object.keys(S.contPend||{}).length)await subeContactos();if(Object.keys(S.horPend||{}).length)await subeHorarios()}catch{}
    if(!S.colabT||Date.now()-S.colabT>3e5)await leeColab();await leeMO();
    await syncCitas();
    // 2) subir lo pendiente
