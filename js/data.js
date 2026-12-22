@@ -20,8 +20,17 @@ const DIAS_LAB={'BAJAJ CANCUN':{s:.5,d:0},'BAJAJ TIZIMIN':{s:.5,d:0},'BAJAJ VALL
 const DIAS_N=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 // w = [dom, lun, mar, mié, jue, vie, sáb]; m = hora hasta la que se atiende en medio día; f = días feriados o de descanso [{d:'AAAA-MM-DD', n:'motivo'}]
 const horDe=suc=>{let h=null;try{h=typeof S!=='undefined'&&S&&S.horarios&&S.horarios[suc]}catch(e){}if(h&&Array.isArray(h.w)&&h.w.length===7)return h;const t=DIAS_LAB[suc];return t?{w:[t.d,1,1,1,1,1,t.s],m:'14:00',f:[]}:null};
-const diaLab=(suc,f)=>{const h=horDe(suc);if(!h||!f)return 1;if((h.f||[]).some(x=>x.d===f))return 0;const v=h.w[new Date(f+'T12:00:00').getDay()];return v==null?1:+v};
-const medioFin=suc=>{const h=horDe(suc),m=String((h&&h.m)||'14:00');return(+m.slice(0,2))*60+(+m.slice(3,5))};
+const hmMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ +m[2]:0};
+const hmTxt=m=>{const h=Math.floor(m/60);return(h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' am':' pm')};
+// Horas de un día de la semana (0=dom): {a,c} en minutos, o null si no se trabaja. Usa h.d[dia]={a:'08:00',c:'19:00'} y, si no existe, deriva de w y m (formato anterior).
+const horDia=(suc,dow)=>{const h=horDe(suc);if(!h)return{a:480,c:1140};const x=Array.isArray(h.d)&&h.d.length===7?h.d[dow]:undefined;if(x===null)return null;if(x&&x.a&&x.c)return{a:hmMin(x.a),c:hmMin(x.c)};const w=h.w[dow];if(w==null)return{a:480,c:1140};if(+w===0)return null;return{a:480,c:+w<1?hmMin(h.m||'14:00'):1140}};
+const diaLab=(suc,f)=>{const h=horDe(suc);if(!h||!f)return 1;if((h.f||[]).some(x=>x.d===f))return 0;const x=horDia(suc,new Date(f+'T12:00:00').getDay());return!x?0:(x.a<=480&&x.c>=1140?1:.5)};
+// Hora de cierre del día f (o, sin fecha, la de medio día del formato anterior) y hora de apertura, en minutos
+const medioFin=(suc,f)=>{if(f){const x=horDia(suc,new Date(f+'T12:00:00').getDay());if(x)return x.c}const h=horDe(suc);return hmMin(String((h&&h.m)||'14:00'))};
+const iniDia=(suc,f)=>{const x=f?horDia(suc,new Date(f+'T12:00:00').getDay()):null;return x?x.a:480};
+// Resumen en una línea del horario (para el contacto): "Lun a Vie 8:00 am - 7:00 pm · Sáb 8:00 am - 2:00 pm · Dom cerrado"
+const DIAS_C=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const horTxt=suc=>{if(!horDe(suc))return'';const g=[];[1,2,3,4,5,6,0].forEach(i=>{const x=horDia(suc,i),k=x?x.a+'-'+x.c:'x',l=g[g.length-1];if(l&&l.k===k)l.f=i;else g.push({k,x,a:i,f:i})});return g.map(r=>(r.a===r.f?DIAS_C[r.a]:DIAS_C[r.a]+' a '+DIAS_C[r.f])+' '+(r.x?hmTxt(r.x.a)+' - '+hmTxt(r.x.c):'cerrado')).join(' · ')};
 const diaMsg=(suc,f)=>{if(diaLab(suc,f)>0)return'';const h=horDe(suc),fe=((h&&h.f)||[]).find(x=>x.d===f);return fe?suc+' no trabaja el '+f.split('-').reverse().join('-')+(fe.n?' ('+fe.n+')':'')+'.':suc+' no trabaja los '+DIAS_N[new Date(f+'T12:00:00').getDay()]+'s.'};
 const permitidas=a=>a==='TODAS'?AGENCIAS_TALLER:/^ZONA /.test(a)?AGENCIAS_TALLER.filter(x=>(ZONA_AG[x]||'VALLADOLID')===a.slice(5)):[a];
 const logoDe=a=>{a=String(a||'').toUpperCase();return a.includes('PISTE MUEBLES')||a.includes('BAJAJ')?'bajaj':a.includes('SUZUKI')?'suzuki':a.includes('VENTO')?'vento':'carabela'};
@@ -44,7 +53,7 @@ const FIRMAS=[['ref','Refaccionaria'],['mec','Mecánico'],['cli','Cliente'],['vo
 const BAHIAS=[1,2,3],HORAS=[8,9,10,11,12,13,14,15,16,17];
 const BASE=[['16510-39J00-000','Filtro de aceite',66],['99CMX-21050-P95','Aceite 20W50 0.946 L',126],['INSUMO BASICO','Insumo básico',50]];
 const datosAg=a=>{const b=/CARABELA/i.test(a||'')?{n:'CARABELA VALLADOLID',d:'C. 41 EXT. 182C X 32 Y 34 C.P. 97780 VALLADOLID, YUCATÁN',t:'985 856 1976'}:{n:a||'',d:'',t:''};let c=null;try{c=(typeof S!=='undefined'&&S&&S.contactos&&S.contactos[a])||(typeof CONTACTO_PUB!=='undefined'&&CONTACTO_PUB&&CONTACTO_PUB[a])}catch(e){}   // contacto capturado en Configuración (por agencia) manda sobre lo fijo
-  if(c){if(c.n)b.n=c.n;if(c.d)b.d=c.d;if(c.t)b.t=c.t;b.w=c.w||'';b.m=c.m||'';b.h=c.h||''}return b};
+  if(c){if(c.n)b.n=c.n;if(c.d)b.d=c.d;if(c.t)b.t=c.t;b.w=c.w||'';b.m=c.m||'';const hx=(typeof S!=='undefined'&&S&&S.horarios&&S.horarios[a])?horTxt(a):'';b.h=hx||c.h||''}return b};
 const LEYENDA='En caso de que el presupuesto no sea aceptado, el consumidor deberá pagar exclusivamente el costo por la revisión y diagnóstico, y el prestador del servicio entregará la unidad en las condiciones en que fue entregada, exceptuando las consecuencias inevitables del diagnóstico.';
 const CERT='Certifico y acepto que revisé las condiciones de la unidad y me explicaron el trabajo realizado a la unidad.';
 if(typeof OPS!=='undefined'&&OPS.length<CATS.length)OPS.push(['Cambio de aceite y filtro','Completar nivel de aceite','Revisar fuga de aceite','Cambiar tapón de drenado','Cambiar empaque del tapón']);
