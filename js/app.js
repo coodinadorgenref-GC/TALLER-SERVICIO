@@ -174,7 +174,7 @@ async function folio(t){const pf=prefAg(S.suc),k=pf+'|'+t;S.folRes=S.folRes||{};
   S.seq[k]=(S.seq[k]||0)+1;return pf+'-'+t+'-'+String(S.seq[k]).padStart(4,'0')+'L'}
 let folPre=false;
 function topTipos(){const c={};(S.orders||[]).forEach(o=>{if(o&&o.suc===S.suc&&TIPOS[o.tipo])c[o.tipo]=(c[o.tipo]||0)+1});const t=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,3);return t.length?t:['SP','SB','SR']}
-async function precargaFolios(tipos){if(folPre||!sesion||!S.suc||!navigator.onLine||!tallerUrl())return;folPre=true;try{const pf=prefAg(S.suc);S.folRes=S.folRes||{};for(const t of tipos){const k=pf+'|'+t;if(S.folRes[k])continue;const v=await folioSrv(t,pf);if(v){S.folRes[k]=v;save()}}}catch{}finally{folPre=false}}
+async function precargaFolios(tipos){if(folPre||!sesion||!S.suc||!navigator.onLine)return;folPre=true;try{const pf=prefAg(S.suc);S.folRes=S.folRes||{};for(const t of tipos){const k=pf+'|'+t;if(S.folRes[k])continue;const v=await folioSrv(t,pf);if(v){S.folRes[k]=v;save()}}}catch{}finally{folPre=false}}
 async function crear(t,x={}){
     const o=Object.assign({folio:await folio(t),tipo:t,etapa:'recepcion',suc:S.suc,lav:false,conCita:false,cliente:'',tel:'',dir:'',fcompra:'',modelo:'',marca:'',anio:'',motor:'',vin:'',placas:'',asesor:sesion?(sesion.nombre||sesion.correo||''):'',asesorRef:'',km:'',comb:'',gar:t==='G',motivo:'',cond:'',mec:'',bahia:'',
    inv:INV32.map(()=>({p:false,c:1})),chk:CATS.map(()=>({e:'nr',n:'',f:null})),fotos:{},firmas:{},recibe:'',diag:'',leg:false,
@@ -207,7 +207,7 @@ function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa
   return''}
 /* ---------- Avisos con sonido cuando cambia la etapa de una orden (también en las demás pantallas con la app abierta) ---------- */
 let AC=null,sndArmed=false;
-const unlockAudio=()=>{try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==='suspended')AC.resume()}catch{}};
+const unlockAudio=()=>{if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==='suspended')AC.resume()}catch{}};
 ['pointerdown','click','keydown','touchstart'].forEach(ev=>addEventListener(ev,unlockAudio,{passive:true}));
 const sndOn=()=>UI().snd!==false;
 function beep(fin){if(!sndOn())return;unlockAudio();if(!AC)return;if(AC.state!=='running'){try{AC.resume().then(()=>{if(AC.state==='running')beep(fin)}).catch(()=>{})}catch{}return}const t=AC.currentTime,N=fin?[659,880,1175]:[784,988];
@@ -1012,7 +1012,7 @@ function mergeFotos(l,r){let ch=false;const rm=new Set(l.rmf||[]),ok=u=>typeof u
   return ch}
 const nuevoTok=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const linkCliente=o=>new URL('cliente.html',location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
-async function subirOrden(o){if(!tallerUrl()||!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
+async function subirOrden(o){if(!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
   try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success)return false;aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
 // Comprueba que el Apps Script ya tiene el enlace del cliente (v6) y que abre esta orden; así no se manda un enlace que no sirve.
 async function enlaceListo(o){let v=null;try{v=await api.taller({action:'verOrden',folio:o.folio,tok:o.tok})}catch{}
@@ -1023,7 +1023,7 @@ function aplicaAuth(l,ro){const a=ro.auth;if(!a||(l.auth&&l.auth.t>=a.t))return 
   (a.d||[]).forEach(d=>{const x=l.lineas[d.i];if(x&&x.desc===d.desc){x.st=d.st;if(d.mot)x.mot=d.mot;if(d.st==='rech'&&!x.seg)x.seg=d.seg||addD(30)}});return true}
 // El cliente ya decidió desde el enlace: la orden pasa sola a la columna Autorizado (también las que ya tenían la autorización guardada).
 const autoEtapa=l=>{if(!l||!l.auth||l.auth.mv)return false;l.auth.mv=1;if(idx(l.etapa)<0||idx(l.etapa)>=idx('autorizado'))return false;logH(l,'Etapa: Autorizado (el cliente autorizó desde el enlace)');l.etapa='autorizado';touch(l);return true};
-async function sync(){if(!sesion||syncing||!tallerUrl()||!navigator.onLine){if(sesion&&!navigator.onLine){syncMsg='sin internet';pintaSyn()}return}syncing=true;let err='';
+async function sync(){if(!sesion||syncing||!navigator.onLine){if(sesion&&!navigator.onLine){syncMsg='sin internet';pintaSyn()}return}syncing=true;let err='';
   try{for(const f of [...(S.del||[])]){const r=await api.taller({action:'eliminarOrden',folio:f});if(r.success)S.del=S.del.filter(x=>x!==f);else{err=r.message||'error del servidor';if(/Solo un administrador/.test(r.message||''))S.del=S.del.filter(x=>x!==f)}}
    // 1) bajar lo que hay en la hoja (y juntar las fotos que subieron otros dispositivos)
    const r=await api.taller({action:'listarOrdenes'});
@@ -1053,7 +1053,7 @@ async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'})
 setInterval(sync,30000);setInterval(()=>{if(view!=='board')return;document.querySelectorAll('.card.k[data-f]').forEach(el=>{const o=O(el.dataset.f),ki=el.querySelector('.ki');if(!o||!ki)return;const a=ki.querySelector('.alr');if(a)a.remove();ki.insertAdjacentHTML('beforeend',alertaH(o,!el.classList.contains('cc')))})},30000);matchMedia('(min-width:700px)').addEventListener('change',()=>{if(view==='board')renderMain()});addEventListener('resize',ajustaKan);setInterval(()=>{pintaSyn();if(pendDr&&!escribiendo()){pendDr=false;renderDrawer()}},2000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- sesión, tema y mantenimiento (estilo REPORTEADOR) ---------- */
-const SK='taller_sesion',APP_BUILD='Taller Carabela · v66 · 29-11-26';
+const SK='taller_sesion',APP_BUILD='Taller Carabela · v69 · 22-12-26';
 const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!(s.duracionSesionMs&&Date.now()-s.loginTime>s.duracionSesionMs))return s}catch{}}return null};
 const borrarSes=()=>{try{sessionStorage.removeItem(SK);localStorage.removeItem(SK)}catch{}};
 const pintaLogin=()=>{$('#login').style.display=sesion?'none':'flex'};
