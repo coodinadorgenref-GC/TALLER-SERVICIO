@@ -973,3 +973,5 @@ html.dark .agcl{background:#4c1d1d;color:#FCA5A5}html.dark .agmd{background:#3b3
 .cfg-det>summary::after{content:"▾";transition:transform .15s}
 .cfg-det[open]>summary::after{transform:rotate(180deg)}
 .cfg-det[open]{display:flex;flex-direction:column;gap:8px}
+
+.qsel{padding:10px}.qsel select{width:100%;min-height:48px}

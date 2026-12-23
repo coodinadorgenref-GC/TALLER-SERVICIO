@@ -188,10 +188,14 @@ function pintaFaltas(o){if(!o)return;if(o.enCita){const ft=document.querySelecto
   ['marca','modelo','anio','vin','km','comb'].forEach(k=>document.querySelectorAll('#drawer [data-p="'+k+'"]').forEach(e=>{const m=ks.includes(k);e.classList.toggle('miss',m);if(m)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');const l=e.closest('label');if(l)l.classList.toggle('miss',m)}));
   const ft=document.querySelector('#drawer .dft');if(ft)ft.innerHTML=foot(o);
   const nb=document.querySelector('#drawer .drh .nxt');if(nb){nb.disabled=!!b;nb.title=b||'Siguiente etapa: '+(ETAPAS[idx(n)]||[])[1]}}
-// Próximo servicio: fecha de ingreso + PROX.meses y km capturado + PROX.km. Lo que se escribe a mano ya no se recalcula.
-function autoProx(o){if(o.tipo==='G')return;const p=o.prox||(o.prox={f:'',km:''});if(p.cerr)return;
-  if(!p.f||p.af){const d=new Date(o.fing||o.cre||Date.now()),dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+PROX.meses);d.setDate(Math.min(dia,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));p.f=iso(d);p.af=1}
-  const km=+String(o.km||'').replace(/\D/g,'');if((!p.km||p.ak)&&km){p.km=String(km+PROX.km);p.ak=1}}
+// Próximo servicio: se eligen los meses (desde el ingreso) y los km (sobre el kilometraje capturado).
+function autoProx(o){const p=o.prox||(o.prox={f:'',km:''});if(p.cerr)return;
+  if(p.af&&!p.m){p.f='';p.af=0}if(p.ak&&!p.int){p.km='';p.ak=0}
+  if(p.m!==undefined){const n=+p.m;if(n){const d=new Date(o.fing||o.cre||Date.now()),dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(dia,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));p.f=iso(d);p.af=1}else{p.f='';p.af=0}}
+  if(p.int!==undefined){const i=+String(p.int).replace(/\D/g,''),km=+String(o.km||'').replace(/\D/g,'');if(i&&km){p.km=String(km+i);p.ak=1}else{p.km='';p.ak=0}}}
+const proxTxt=o=>{const p=o.prox||{};return p.f||p.km?'Próximo servicio: '+[p.f?fechaMx(p.f):'',p.km?'a los '+fmtKm(p.km)+' km':''].filter(Boolean).join(' o ')+(p.f&&p.km?' (lo que ocurra primero)':''):'Elige los meses y captura los kilómetros.'};
+function proxH(o){autoProx(o);const p=o.prox,L=[...new Set(S.orders.map(x=>String(x.prox&&x.prox.int||'').replace(/\D/g,'')).filter(Boolean))].sort((a,b)=>a-b);
+  return`<div class="card"><div class="h">Próximo servicio ${o.tipo==='G'?'':'<span class="req" title="Obligatorio">*</span>'}</div><div class="g2"><label class="f">Meses<select data-p="prox.m"><option value="">Elige…</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}" ${+p.m===n?'selected':''}>${n} ${n>1?'meses':'mes'}</option>`).join('')}</select></label><label class="f">Kilómetros (cada cuántos)<input data-p="prox.int" value="${esc(p.int||'')}" list="dlkm" inputmode="numeric" autocomplete="off"></label></div><datalist id="dlkm">${L.map(v=>`<option value="${v}">`).join('')}</datalist><div class="mut" id="proxr">${esc(proxTxt(o))}</div></div>`}
 function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa la orden de la cita a Recepción (Siguiente)';if(o.etapa==='entregado'&&dest!=='entregado')return'La orden ya fue entregada: no puede regresar a etapas anteriores';const i=idx(o.etapa),j=idx(dest);if(j<i&&o.auth&&dest!=='taller')return'El cliente ya firmó la autorización: solo se puede regresar a Taller para trabajarlo';if(j<=i)return'';
   if(o.etapa==='recepcion'){autoMarca(o);
     const fv=vehFalta(o).map(x=>x[1]);
@@ -207,8 +211,7 @@ function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa
   if(o.tipo==='G'&&j>idx('cotizacion')&&!L.some(l=>l.t==='ref'&&String(l.desc||'').trim()))return'Agrega las refacciones de la garantía (pestaña Cotización › Agregar concepto)';
   if(j>idx('cotizacion')){if(!L.length)return'Agrega la cotización';if(L.some(l=>l.st==='pend'))return'Hay conceptos pendientes de autorización';if(L.some(l=>l.st==='rech'&&!(l.rg&&l.mot&&l.seg&&l.rea)))return'Completa y guarda cada rechazo: motivo, fecha de seguimiento y si el cliente desea reagendar'}
   autoProx(o);
-  if(o.tipo!=='G'&&j>=idx('lavado')&&!(o.prox&&o.prox.f&&String(o.prox.km||'').trim()))return'Captura el próximo servicio: fecha y kilometraje (Cotización › Próximo servicio)';
-  if(dest==='entregado'&&!String(o.adic||'').trim())return'Captura los adicionales no detectados o marca «Ninguno» (Historial)';
+  if(o.tipo!=='G'&&j>=idx('lavado')&&!(o.prox&&o.prox.f&&String(o.prox.km||'').trim()))return'Captura el próximo servicio: meses y kilómetros (Cotización › Próximo servicio)';
   if(dest==='entregado'&&i<idx('lavado')&&!o.lav)return'La moto debe pasar por Lavado antes de entregarse';
   return''}
 /* ---------- Avisos con sonido cuando cambia la etapa de una orden (también en las demás pantallas con la app abierta) ---------- */
@@ -331,10 +334,13 @@ const tR=o=>gfotos(o);
 // Historial: lo que registra la app (creación y cambios de etapa) más el visto bueno y la autorización del cliente
 const vinN=v=>String(v||'').replace(/\s/g,'').toUpperCase(),plN=p=>{p=String(p||'').replace(/[\s-]/g,'').toUpperCase();return /^(SN|S\/N|NA|N\/A|SINPLACAS|0*)$/.test(p)?'':p};
 const visitas=o=>{const v=vinN(o.vin),p=plN(o.placas),V=S.orders.filter(x=>(v.length>=8&&vinN(x.vin)===v)||(p&&plN(x.placas)===p&&(!v||!vinN(x.vin)||vinN(x.vin).length<8)));if(!V.some(x=>x.folio===o.folio))V.push(o);return V.sort((a,b)=>(b.fing||b.cre||0)-(a.fing||a.cre||0))};
+// Adicionales: trabajos detectados en el taller que quedaron pendientes; son los mismos que viven en Seguimientos.
+function adicH(V){const L=[];V.forEach(x=>x.lineas.forEach(l=>{if(l.st==='rech'&&!l.cerr)L.push({x,l})}));
+  return`<div class="card"><div class="h">Adicionales en Seguimientos</div>${L.length?L.map(({x,l})=>`<div class="row sp wrap"><span><b>${esc(l.desc)}</b><br><span class="mut">${esc(x.folio)}${l.mot?' · '+esc(l.mot):''}${l.seg?' · seguimiento '+esc(fechaMx(l.seg)):''}</span></span><b class="fol">${money((Number(l.precio)||0)*(Number(l.cant)||1))}</b></div>`).join(''):'<p class="mut" style="margin:0">Sin adicionales pendientes.</p>'}</div>`}
 function tH(o){const V=visitas(o),sin=!vinN(o.vin)&&!plN(o.placas);
   const fila=x=>{const t=tot(x),au=x.lineas.filter(l=>l.st==='aut'||l.st==='gar'),e=ETAPAS[idx(x.etapa)]||[0,x.etapa,'#475569'],ya=x.folio===o.folio;
-    return`<li class="vis${ya?' now':''}"><div class="row sp wrap"><b class="fol">${esc(x.folio)}</b><span class="chip" style="background:${e[2]};color:#fff">${esc(e[1])}</span></div><time>${esc(new Date(x.fing||x.cre||Date.now()).toLocaleDateString('es-MX',{dateStyle:'long'}))}</time><div class="mut">${esc(TIPOS[x.tipo]||x.tipo)}${x.km?' · '+esc(fmtKm(x.km))+' km':''}${x.mec?' · '+esc(x.mec):''}${x.suc&&x.suc!==o.suc?' · '+esc(x.suc):''}</div>${au.length?`<div class="vtr">${au.slice(0,4).map(l=>esc(String(l.desc).slice(0,60))).join(' · ')}${au.length>4?' · +'+(au.length-4)+' más':''}</div>`:'<div class="mut">Sin trabajos autorizados</div>'}${x.adic&&x.adic!=='Ninguno'?`<div class="mut">No detectado: ${esc(x.adic)}</div>`:''}<div class="row sp"><span class="mut">Cobrado</span><b class="fol">${money(t.aut)}</b></div>${ya?'<span class="chip g">Esta visita</span>':`<button class="btn sm" data-a="abrir" data-f="${esc(x.folio)}">Abrir orden</button>`}</li>`};
-  return`<div class="card"><div class="h">Adicionales no detectados <span class="req" title="Obligatorio para entregar">*</span></div><label class="f">Lo que no se detectó en la inspección<textarea data-p="adic">${esc(o.adic||'')}</textarea></label><div class="row wrap"><button class="btn sm" data-a="adicno">Ninguno</button></div></div><div class="card"><div class="h">Historial de visitas de esta moto</div>${sin?'<p class="mut" style="margin:0">Captura el VIN o las placas para ver las visitas anteriores.</p>':`<p class="mut" style="margin:0">${V.length>1?V.length+' visitas registradas':'Es la primera visita registrada de esta moto.'}</p>`}<ol class="vlist">${V.map(fila).join('')}</ol></div>`}
+    return`<li class="vis${ya?' now':''}"><div class="row sp wrap"><b class="fol">${esc(x.folio)}</b><span class="chip" style="background:${e[2]};color:#fff">${esc(e[1])}</span></div><time>${esc(new Date(x.fing||x.cre||Date.now()).toLocaleDateString('es-MX',{dateStyle:'long'}))}</time><div class="mut">${esc(TIPOS[x.tipo]||x.tipo)}${x.km?' · '+esc(fmtKm(x.km))+' km':''}${x.mec?' · '+esc(x.mec):''}${x.suc&&x.suc!==o.suc?' · '+esc(x.suc):''}</div>${au.length?`<div class="vtr">${au.slice(0,4).map(l=>esc(String(l.desc).slice(0,60))).join(' · ')}${au.length>4?' · +'+(au.length-4)+' más':''}</div>`:'<div class="mut">Sin trabajos autorizados</div>'}<div class="row sp"><span class="mut">Cobrado</span><b class="fol">${money(t.aut)}</b></div>${ya?'<span class="chip g">Esta visita</span>':`<button class="btn sm" data-a="abrir" data-f="${esc(x.folio)}">Abrir orden</button>`}</li>`};
+  return`${adicH(V)}<div class="card"><div class="h">Historial de visitas de esta moto</div>${sin?'<p class="mut" style="margin:0">Captura el VIN o las placas para ver las visitas anteriores.</p>':`<p class="mut" style="margin:0">${V.length>1?V.length+' visitas registradas':'Es la primera visita registrada de esta moto.'}</p>`}<ol class="vlist">${V.map(fila).join('')}</ol></div>`}
 function firmaCard(o,k,t){const f=o.firmas[k],s=f&&src(f);
   return`<div class="card"><div class="row sp"><div class="h">${t}</div><span class="chip ${s?'g':'w'}">${s?IC.ok+' Firmada':'Pendiente'}</span></div>${k!=='entrega'?`<label class="f">Nombre<input data-p="firmas.${k}.n" value="${esc(f?.n||'')}"></label>`:''}${s?`<img class="pic" data-a="zoom" alt="Firma ${t}" src="${s}">`:''}<button class="btn" data-a="firma" data-k="${k}">${s?'Firmar de nuevo':'Capturar firma'}</button></div>`}
 const fechaIso=v=>{v=String(v||'').trim();let m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
@@ -537,14 +543,13 @@ const autCard=o=>{const a=o.auth,f=o.firmas.aut,s=f&&src(f);
   ${s?`<img class="pic" alt="Firma de autorización" src="${s}"><div class="mut">${esc((a&&a.n)||f.n||'Cliente')}${a?' · '+new Date(a.t).toLocaleString('es-MX')+' · desde el enlace':''}</div>`:`<p class="mut" style="margin:0">El cliente firma desde su enlace o aquí en el taller. Al guardar desde el enlace, lo aceptado pasa solo a Autorizado y la orden se mueve a la columna Autorizado.${o.vb?' Enlace enviado el '+new Date(o.vb).toLocaleString('es-MX')+'.':''}</p>`}
   <div class="row wrap"><button class="btn sm" data-a="firma" data-k="aut">${s?'Firmar de nuevo en el taller':'Recabar firma en el taller'}</button></div></div>`};
 let qmode='';
-const qaddH=()=>`<div class="qadd"><button class="qplus" data-a="qmenu" aria-expanded="${!!qmode}" aria-label="Agregar concepto a la cotización"><span class="qpi" aria-hidden="true">+</span><span>Agregar concepto</span><small class="qhint">Refacción, mano de obra o concepto manual</small></button>${qmode==='menu'?`<div class="qmenu" role="group" aria-label="Tipo de concepto"><button class="btn qo2" data-a="qopt" data-k="ref"><b>Refacción</b><small>SKU o catálogo</small></button><button class="btn qo2" data-a="qopt" data-k="mo"><b>Mano de obra</b><small>Tiempo o monto</small></button><button class="btn qo2" data-a="qopt" data-k="manual"><b>Concepto manual</b><small>Texto libre</small></button></div>`:''}${qmode==='ref'?`<div class="qref"><label class="f">Busca SKU o refacción (catálogo, precio con IVA)<input id="q2" autocomplete="off" placeholder="SKU, nombre o número de parte"></label><div id="sug" class="sugl"></div></div>`:''}${qmode==='mo'?`<div class="qref"><label class="f">${(S.mo||[]).length?'Busca el concepto de mano de obra o su SKU':'Busca el SKU de mano de obra'}<input id="q3" autocomplete="off" placeholder="SKU o nombre del concepto"></label><div id="sug" class="sugl"></div><button type="button" class="btn sm" data-a="qmano">Sin SKU: capturar manualmente</button></div>`:''}</div>`;
+const qaddH=()=>`<div class="qadd"><label class="f qsel">+ Agregar concepto<select id="qsel"><option value="">Elige una opción…</option>${[['ref','Refacción (SKU o catálogo)'],['mo','Mano de obra (tiempo o monto)'],['manual','Concepto manual (texto libre)']].map(([k,n])=>`<option value="${k}" ${qmode===k?'selected':''}>${n}</option>`).join('')}</select></label>${qmode==='ref'?`<div class="qref"><label class="f">Busca SKU o refacción (catálogo, precio con IVA)<input id="q2" autocomplete="off" placeholder="SKU, nombre o número de parte"></label><div id="sug" class="sugl"></div></div>`:''}${qmode==='mo'?`<div class="qref"><label class="f">${(S.mo||[]).length?'Busca el concepto de mano de obra o su SKU':'Busca el SKU de mano de obra'}<input id="q3" autocomplete="off" placeholder="SKU o nombre del concepto"></label><div id="sug" class="sugl"></div><button type="button" class="btn sm" data-a="qmano">Sin SKU: capturar manualmente</button></div>`:''}</div>`;
 const garCotBan=()=>`<div class="card gar-ban"><b>Garantía · control interno</b><div class="mut">Registra las refacciones que se usan (obligatorio). No se cobra al cliente, no requiere su firma y la orden solo la ve la agencia: no se envía enlace ni WhatsApp.</div></div>`;
-function tC(o){const G=o.tipo==='G';return`${G?garCotBan():''}<div class="q2t"><div class="q2h"><span></span><span>Concepto</span><span>${G?'Tipo':'Estado de autorización'}</span><span class="r">${G?'Costo interno (IVA incl.)':'Importe (IVA incl.)'}</span></div>${o.lineas.map((l,i)=>lineaH(l,i,o)).join('')||'<div class="qe mut">Sin conceptos. Agrégalos aquí abajo o pasa hallazgos desde Inspección.</div>'}
+function tC(o){const G=o.tipo==='G';return`${G?garCotBan():''}${proxH(o)}<div class="q2t"><div class="q2h"><span></span><span>Concepto</span><span>${G?'Tipo':'Estado de autorización'}</span><span class="r">${G?'Costo interno (IVA incl.)':'Importe (IVA incl.)'}</span></div>${o.lineas.map((l,i)=>lineaH(l,i,o)).join('')||'<div class="qe mut">Sin conceptos. Agrégalos aquí abajo o pasa hallazgos desde Inspección.</div>'}
   ${qaddH()}<div class="q2f" id="tot" role="group" aria-label="Totales de la cotización">${totH(o)}</div></div>
   ${G?'':'<div class="row wrap"><button class="btn amb" data-a="wa">Enviar visto bueno por WhatsApp</button></div>'}
   ${G?'':autCard(o)}${tFin(o)}`}
-function tFin(o){autoProx(o);const G=o.tipo==='G';return`${G?'':`<div class="card"><div class="h">Aviso legal</div><p style="margin:0;font-size:14px">${LEYENDA}</p><button class="btn ${o.leg?'':'pri'}" data-a="leg" aria-pressed="${!!o.leg}">${o.leg?IC.ok+' Cliente informado (tocar para revertir)':'El cliente fue informado'}</button></div>`}
-  <div class="card"><div class="h">Próximo servicio <span class="req" title="Obligatorio">*</span></div><div class="g2">${inp('Fecha','prox.f',o.prox.f,'type="date"')}${inp('Kilometraje','prox.km',fmtKm(o.prox.km),'inputmode="numeric" autocomplete="off"')}</div>${G?'':`<div class="mut">Se calcula solo: ingreso + ${PROX.meses} meses y kilometraje + ${fmtKm(PROX.km)} km (lo que ocurra primero). Puedes corregirlo.</div>`}</div>
+function tFin(o){const G=o.tipo==='G';return`${G?'':`<div class="card"><div class="h">Aviso legal</div><p style="margin:0;font-size:14px">${LEYENDA}</p><button class="btn ${o.leg?'':'pri'}" data-a="leg" aria-pressed="${!!o.leg}">${o.leg?IC.ok+' Cliente informado (tocar para revertir)':'El cliente fue informado'}</button></div>`}
   ${!G&&idx(o.etapa)>=idx('lavado')?'<div class="row wrap"><button class="btn amb" data-a="walisto">Avisar por WhatsApp: unidad lista</button></div>':''}`}
 
 function segItems(){const r=[];mine().forEach(o=>{o.lineas.forEach((l,i)=>{if(l.st==='rech'&&!l.cerr)r.push({k:'l',o,i,l,f:l.seg||''})});if(o.prox&&o.prox.f&&!o.prox.cerr&&(!o.prox.af||o.etapa==='entregado'))r.push({k:'p',o,f:o.prox.f})});return r.sort((a,b)=>(a.f||'9').localeCompare(b.f||'9'))}
@@ -766,7 +771,6 @@ const acts={
  pfo:d=>{const i=+d.i;pfo.has(i)?pfo.delete(i):pfo.add(i)},dsel:d=>{ds=+d.i;renderDrawer()},ddel:d=>{const o=O(D);o.danos.splice(+d.i,1);ds=-1;touch(o);renderDrawer()},
  dmark:(d,e)=>{const o=O(D),r=e.target.closest('.mw').getBoundingClientRect();(o.danos=o.danos||[]).push({x:+((e.clientX-r.left)/r.width*100).toFixed(1),y:+((e.clientY-r.top)/r.height*100).toFixed(1),t:'Rayado',n:''});ds=o.danos.length-1;touch(o);renderDrawer()},
  tcerrar:()=>{$('#toast').style.display='none'},dno:()=>cerrarAsk(null),dnop:()=>{},dsi:()=>{const i=$('#dlgi');cerrarAsk(i?i.value.trim():true)},
- adicno:()=>{const o=O(D);if(!o)return;o.adic='Ninguno';touch(o);renderDrawer()},
  syncnow:async()=>{if(!sesion)return;toast('Sincronizando…');await sync();pintaSyn();if(/clave/i.test(syncMsg)){const k=await ask({t:'Clave del taller',m:'El servidor pide una clave: es la de TALLER_CLAVE en el Apps Script del taller.',input:'Clave',ok:'Guardar',tipo:'err'});if(k){localStorage.setItem('taller_clave',k.trim());await sync();pintaSyn()}}toast(syncMsg?'No se pudo sincronizar: '+syncMsg:'Sincronizado · '+mine().length+' órdenes en '+(S.suc||'—')+' ('+S.orders.length+' en total)')},
  lcond:d=>{const o=O(D);o.llantas[+d.i].e=d.e;touch(o);renderDrawer()},
  fdel:d=>{const o=O(D),k=d.k==='l'?o.llantas[+d.i]:d.k==='d'?o.danos[+d.i]:o.chk[+d.i],j=+d.j,u=j===0?k.f:(k.fx||[])[j-1];if(typeof u==='string'&&u&&!u.startsWith('data:'))(o.rmf=o.rmf||[]).push(u);if(j===0)k.f=(k.fx||[]).shift()||null;else k.fx.splice(j-1,1);touch(o);renderDrawer()},
@@ -779,7 +783,6 @@ const acts={
  aut:d=>{const o=O(D),l=o.lineas[+d.i],k=(l.st===d.k&&d.k!=='pend')?'pend':d.k;l.st=k;if(k==='rech'){if(!l.seg)l.seg=addD(30)}else{delete l.cerr;delete l.rg}touch(o);renderDrawer()},
  rguardar:d=>{const o=O(D),l=o.lineas[+d.i];if(!l.mot)return toast('Selecciona el motivo del rechazo','err');if(!/^\d{4}-\d{2}-\d{2}$/.test(l.seg||''))return toast('Falta la fecha de seguimiento','err');if(!l.rea)return toast('Indica si el cliente desea reagendar','err');l.rg=Date.now();touch(o);renderDrawer();sync();toast('Rechazo guardado: aparece en Seguimientos')},
  redit:d=>{const o=O(D);delete o.lineas[+d.i].rg;touch(o);renderDrawer()},
- qmenu:()=>{qmode=qmode?'':'menu';renderDrawer()},
  qmano:()=>acts.qopt({k:'mo',m:1}),
  dmpick:d=>{const o=O(D),l=o&&o.lineas[+d.i];if(!l)return;const m=moDe(l),t=m&&m.d[+d.k];if(!t)return;const cur=String(l.dm||'').trim();l.dm=cur?(cur.includes(t)?cur:cur+'\n'+t):t;touch(o);renderDrawer()},
  addmo:d=>{qmode='';const o=O(D),i=sug[+d.i];if(!o||!i)return;o.lineas.push({t:'mo',sku:i.sku,concepto:i.nombre,dm:'',desc:i.nombre,cant:1,precio:i._mo?0:precioDe(i),pc:i._mo?0:precioDe(i),pf:i._mo?false:pIva(i)==null,min:0,st:o.tipo==='G'?'gar':'pend'});const n=o.lineas.length-1;qopen.add(n);touch(o);renderDrawer();setTimeout(()=>{const x=document.querySelector('[data-p="lineas.'+n+'.dm"]');x&&x.focus()},0)},
@@ -792,7 +795,7 @@ const acts={
   const tel=String(o.tel||'').replace(/\D/g,'');if(!tel)return toast('Captura el WhatsApp del cliente');
   const w=window.open('about:blank','_blank');   // se abre en el toque (gesto del usuario) y se llena cuando la orden ya está en el servidor
   if(!o.tok)o.tok=nuevoTok();o.vb=Date.now();touch(o);toast('Preparando el enlace…','inf');
-  if(!(await subirOrden(o))){if(w)w.close();return toast('No se pudo subir la orden: revisa tu conexión y vuelve a intentar')}
+  if(!(await subirOrden(o))){if(w)w.close();return toast('No se pudo subir la orden: '+(syncMsg||'revisa tu conexión y vuelve a intentar'))}
   const er=await enlaceListo(o);if(er){if(w)w.close();return toast(er)}
   const u='https://wa.me/'+(tel.length===10?'52'+tel:tel)+'?text='+encodeURIComponent(`Hola ${o.cliente}, te compartimos la orden de trabajo de tu ${o.modelo} (${o.folio}) de ${o.suc}. Revisa los trabajos recomendados y autoriza con tu firma aquí:\n${linkCliente(o)}`);
   if(w)w.location.href=u;else location.href=u;renderDrawer()},
@@ -885,6 +888,7 @@ const acts={
  salirsi:()=>{const s=sesion;if(s){try{fetch(CATALOGO_API,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'cerrarSesionServidor',correo:s.correo,token:s.token})}).catch(()=>{})}catch{}}
   sesion=null;borrarSes();S.inv=[];S.suc='';save();$('#modal').innerHTML='';D=null;pintaHd();render();pintaLogin()}
 };
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.id!=='qsel')return;if(t.value)acts.qopt({k:t.value});else{qmode='';renderDrawer()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&acts[b.dataset.a])acts[b.dataset.a](b.dataset,e)});
 document.addEventListener('click',e=>{if(!e.target.closest('.split,.mvw'))document.querySelectorAll('.mmenu').forEach(m=>m.remove())});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.mmenu').forEach(m=>m.remove())});
@@ -922,11 +926,11 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.p==='anio')delete o.anioAuto;
   if(t.dataset.p==='marca')delete o.marcaAuto;
   if(t.dataset.p==='fcompra')delete o.fcompraAuto;
-  if(t.dataset.p){setPath(o,t.dataset.p,t.hasAttribute('data-n')?(parseFloat(String(t.value).replace(',','.'))||0):t.value);if(t.dataset.p==='prox.f')o.prox.af=0;if(t.dataset.p==='prox.km')o.prox.ak=0;touch(o);
+  if(t.dataset.p){setPath(o,t.dataset.p,t.hasAttribute('data-n')?(parseFloat(String(t.value).replace(',','.'))||0):t.value);if(t.dataset.p==='prox.m'||t.dataset.p==='prox.int'){autoProx(o);const r=$('#proxr');if(r)r.textContent=proxTxt(o)}touch(o);
    if(/^lineas\.\d+\.dm$/.test(t.dataset.p)){const l=o.lineas[+t.dataset.p.split('.')[1]];if(l){l.desc=(l.concepto||'')+(l.dm?' · '+l.dm:'')}}
    if(t.dataset.p.startsWith('lineas.')){const i=t.dataset.p.split('.')[1],el=$('#imp-'+i);if(el&&o.lineas[i])el.textContent=money(imp(o.lineas[i]));const tt=$('#tot');if(tt)tt.innerHTML=totH(o)}}
   if(t.dataset.p==='vin')aplicaVin(o,true);
-  if(['marca','modelo','anio','vin','km','comb','cliente','adic','prox.f','prox.km'].includes(t.dataset.p))pintaFaltas(o);
+  if(['marca','modelo','anio','vin','km','comb','cliente','prox.m','prox.int'].includes(t.dataset.p))pintaFaltas(o);
   if(t.dataset.p==='tel'&&!o.vin){clearTimeout(MOTOS.tt);const tl=nTel(o.tel);if(tl.length===10)MOTOS.tt=setTimeout(()=>buscaMotosTel(o,tl),350);else{MOTOS.sug=null;pintaSug()}}
   if(t.dataset.c){o.chk[+t.dataset.c].n=t.value;touch(o)}
   if(t.id==='q2'||t.id==='q3'){const s=t.value.toLowerCase();sug=s.length<2?[]:t.id==='q3'&&(S.mo||[]).length?moBusca(s):S.inv.filter(i=>(i.sku+' '+i.nombre).toLowerCase().includes(s)).slice(0,6);
@@ -1021,7 +1025,7 @@ function mergeFotos(l,r){let ch=false;const rm=new Set(l.rmf||[]),ok=u=>typeof u
 const nuevoTok=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const linkCliente=o=>new URL('cliente.html',location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
 async function subirOrden(o){if(!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
-  try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success)return false;aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
+  try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){syncMsg=r.message||'error del servidor';return false}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
 // Comprueba que el Apps Script ya tiene el enlace del cliente (v6) y que abre esta orden; así no se manda un enlace que no sirve.
 async function enlaceListo(o){let v=null;try{v=await api.taller({action:'verOrden',folio:o.folio,tok:o.tok})}catch{}
   if(v&&v.success)return'';if(!v)return'No se pudo comprobar el enlace: revisa tu conexión';
@@ -1061,7 +1065,7 @@ async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'})
 setInterval(sync,30000);setInterval(()=>{if(view!=='board')return;document.querySelectorAll('.card.k[data-f]').forEach(el=>{const o=O(el.dataset.f),ki=el.querySelector('.ki');if(!o||!ki)return;const a=ki.querySelector('.alr');if(a)a.remove();ki.insertAdjacentHTML('beforeend',alertaH(o,!el.classList.contains('cc')))})},30000);matchMedia('(min-width:700px)').addEventListener('change',()=>{if(view==='board')renderMain()});addEventListener('resize',ajustaKan);setInterval(()=>{pintaSyn();if(pendDr&&!escribiendo()){pendDr=false;renderDrawer()}},2000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- sesión, tema y mantenimiento (estilo REPORTEADOR) ---------- */
-const SK='taller_sesion',APP_BUILD='Moto Service GC · v70 · 22-12-26';
+const SK='taller_sesion',APP_BUILD='Moto Service GC · v71 · 22-12-26';
 const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!(s.duracionSesionMs&&Date.now()-s.loginTime>s.duracionSesionMs))return s}catch{}}return null};
 const borrarSes=()=>{try{sessionStorage.removeItem(SK);localStorage.removeItem(SK)}catch{}};
 const pintaLogin=()=>{$('#login').style.display=sesion?'none':'flex'};
