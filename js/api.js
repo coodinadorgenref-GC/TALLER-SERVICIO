@@ -5,7 +5,7 @@ const TALLER_CLAVE=''; // ya no se usa: la sesión reemplaza a la clave comparti
 const claveT=()=>{try{return localStorage.getItem('taller_clave')||TALLER_CLAVE}catch{return TALLER_CLAVE}};
 async function post(url,body){const r=await fetch(url,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});return r.json()}
 const api={
-  taller:b=>{const s=(typeof sesion!=='undefined'&&sesion)||null;return post(CATALOGO_API,Object.assign({},b,s?{correo:s.correo,token:s.token}:{}))},
+  taller:b=>{const s=(typeof sesion!=='undefined'&&sesion)||null;return post(CATALOGO_API,Object.assign({},b,s?{correo:s.correo,token:s.token}:{})).then(r=>{if(r&&r.sesionInvalida&&s&&s===sesion)sesionCaida();return r})},
   // Catálogo existente (mismas acciones que CATALOGO-DE-INVENTARIO)
   login:(correo,pin,rec=true)=>post(CATALOGO_API,{action:'login',app:'catalogo',correo,codigoAcceso:pin,dispositivo:navigator.userAgent.slice(0,180),recordarme:rec}),
   inventario:(correo,token)=>post(CATALOGO_API,{action:'obtenerInventario',correo,token}),

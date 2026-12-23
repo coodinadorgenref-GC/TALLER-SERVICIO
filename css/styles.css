@@ -975,3 +975,14 @@ html.dark .agcl{background:#4c1d1d;color:#FCA5A5}html.dark .agmd{background:#3b3
 .cfg-det[open]{display:flex;flex-direction:column;gap:8px}
 
 .qsel{padding:10px}.qsel select{width:100%;min-height:48px}
+
+/* v72: cotización — una sola rejilla para filas, sugerencias y totales */
+.q2h,.q2r{grid-template-columns:34px minmax(0,1fr) 210px 130px 96px}
+.q2del{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #FCA5A5;border-radius:8px;background:#fff;color:#B91C1C;font:600 13px "Fira Sans",sans-serif;cursor:pointer;touch-action:manipulation}
+.q2del:hover{background:#FEE2E2}html.dark .q2del{background:transparent;color:#FCA5A5;border-color:#7F1D1D}
+.q2t .qadd{padding:12px;gap:10px}.q2t .qsel,.q2t .qref{padding:0}
+.q2t .btn.sg{display:grid;grid-template-columns:minmax(0,1fr) 210px 130px 96px;gap:12px;align-items:center;width:100%;padding:8px 0 8px 12px}
+.sg .sd{grid-column:1;grid-row:1}.sg .ex{grid-column:2;grid-row:1;justify-self:start}.sg .sp{grid-column:3;grid-row:1;justify-self:end;text-align:right}
+@media(min-width:901px){.q2s{grid-template-columns:34px minmax(0,1fr) 210px 130px 96px}}
+@media(max-width:900px){.q2r{grid-template-columns:34px minmax(0,1fr) auto;grid-template-areas:"x c i" "e e d";row-gap:8px}.q2del{grid-area:d;padding:0 12px}
+.q2t .btn.sg{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.sg .sd{grid-column:1/-1}.sg .ex{grid-column:1;grid-row:2}.sg .sp{grid-column:2;grid-row:2}}
