@@ -58,17 +58,24 @@
 
   /* ---------- Bloques ---------- */
   function cabecera(o) {
-    const logo = LOGO_BASE + logoDe(o.suc) + '.png';
-    return `<header class="top"><div class="top-i"><img class="logo" src="${esc(logo)}" alt="Logo ${esc(datosAg(o.suc).n || o.suc)}"><div class="top-r"><div class="tt">ORDEN DE TRABAJO</div><div class="fo">${esc(o.folio)}</div><div class="fe">${esc(fdate(o.fing))}</div></div></div></header>`;
+    const a = datosAg(o.suc), n = a.n || o.suc, logo = LOGO_BASE + logoDe(o.suc) + '.png';
+    return `<header class="top"><div class="top-i"><div class="ag"><h1 class="tt">Resultados de la inspección de tu moto</h1><b>${esc(n)}</b>${a.d ? `<span>${esc(a.d)}</span>` : ''}${a.t ? `<span>Tel. ${esc(a.t)}</span>` : ''}${a.m ? `<span>${esc(a.m)}</span>` : ''}</div><img class="logo" src="${esc(logo)}" alt="Logo ${esc(n)}"></div></header>`;
   }
   function datos(o) {
     const h = ingreso(o)[0], fila = ([k, v]) => v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '';
-    const rows = [['Cliente', o.cliente], ['Unidad', [o.marca, o.modelo, o.anio].filter(Boolean).join(' ')], ['Placas', o.placas], ['Asesor', o.asesor], ['Técnico', o.mec || 'Por asignar']];
     const km = String(o.km || '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');   // 112569 → 112,569
-    const mas = [['Serie / VIN', o.vin], ['Kilometraje', km ? km + ' km' : ''], ['Servicio', TIPOS[o.tipo]], ['Motivo de ingreso', o.motivo]];
-    return `<section class="dat ${h ? '' : 'nh'}" aria-label="Datos de la orden">${h ? foto(h, 'Foto de ingreso', '', 'hero') : ''}<dl class="kv">${rows.map(fila).join('')}</dl>
-      <details class="mas"><summary>Más datos de la unidad</summary><dl class="kv">${mas.map(fila).join('')}</dl></details></section>`;
+    const rows = [['Nombre del cliente', o.cliente], ['Número de orden', o.folio], ['Fecha', fdate(o.fing)], ['Placas', o.placas], ['VIN', o.vin],
+      ['Vehículo', [o.marca, o.modelo, o.anio].filter(Boolean).join(' ')], ['Kilometraje actual', km ? km + ' km' : ''], ['Servicio', TIPOS[o.tipo]], ['Asesor', o.asesor], ['Técnico', o.mec || 'Por asignar'], ['Motivo de ingreso', o.motivo]];
+    return `<section class="dat" aria-labelledby="h-dat"><h2 class="band" id="h-dat">Datos del cliente</h2><div class="dat-b ${h ? '' : 'nh'}">${h ? foto(h, 'Foto de ingreso', '', 'hero-f') : ''}<dl class="kv">${rows.map(fila).join('')}</dl></div></section>`;
   }
+
+  // Semáforo del formato impreso: verde (bien) · amarillo (recomendado) · rojo (urgente); la casilla marcada es el estado.
+  function semaforo(e) {
+    const nom = { ok: 'Bien', px: 'Recomendado', ur: 'Urgente' }[e] || 'Sin revisar';
+    return `<span class="sem" role="img" aria-label="${nom}" title="${nom}">${['ok', 'px', 'ur'].map(k => `<i class="s-${k}${k === e ? ' on' : ''}">${k === e ? IC.ok : ''}</i>`).join('')}</span>`;
+  }
+  const encab = (...c) => `<div class="th-r" aria-hidden="true">${c.map(x => `<span>${x}</span>`).join('')}</div>`;
+  const leyenda = '<ul class="leg"><li><i class="s-ur"></i>Urgente</li><li><i class="s-px"></i>Recomendado</li><li><i class="s-ok"></i>Bien</li><li><i></i>Sin revisar</li></ul>';
 
   function totales() {
     const t = { aut: 0, rech: 0, gar: 0, pend: 0 };
@@ -79,17 +86,17 @@
     const mo = l.t === 'mo', pend = l.st === 'pend', d = dec[i], k = ckDe(l);
     const op = k ? String(l.desc).replace(k.z + ': ', '') : l.desc;
     const fts = [...new Set([l.f, ...(k ? fx(k.c) : [])].filter(Boolean))];
-    const icono = k ? ico(k.c.e) : `<span class="ico">${generico}</span>`;
     const cant = !mo && Number(l.cant) > 1 ? `<small>${l.cant} × ${money(l.precio)}</small>` : '';
     const dc = (st, cls, ic, t) => `<button type="button" class="dc ${cls}" data-d="${st}" aria-pressed="${!!d && d.st === st}">${ic}${t}</button>`;
     const acc = pend
-      ? `<div class="preg">¿Quieres que hagamos este trabajo?</div><div class="act" role="group" aria-label="Tu respuesta para ${esc(l.desc)}">${dc('aut', 'ok', IC.ok, 'Sí, hacerlo')}${dc('rech', 'no', IC.x, 'No por ahora')}</div>`
+      ? `<div class="act" role="group" aria-label="Tu respuesta para ${esc(l.desc)}">${dc('aut', 'ok', IC.ok, 'Aceptar')}${dc('rech', 'no', IC.x, 'Rechazar')}</div>`
       : `<div class="stat">${chip(LN_ST[l.st] || LN_ST.pend)}</div>`;
     const extra = pend
       ? `<label class="mot" ${d && d.st === 'rech' ? '' : 'hidden'}>¿Por qué no? (opcional)<select data-mot>${['', ...MOTIVOS].map(m => `<option value="${esc(m)}" ${d && d.mot === m ? 'selected' : ''}>${m || 'Elige un motivo'}</option>`).join('')}</select></label>`
       : (l.st === 'rech' ? `<span class="hint mot-t">${l.mot ? esc(l.mot) + '. ' : ''}Queda pendiente; tu taller te lo recordará.</span>` : '');
-    const urg = k && (k.c.e === 'ur' || k.c.e === 'px') ? `<span class="urg urg-${k.c.e}">${k.c.e === 'ur' ? 'Urgente' : 'Recomendado'}</span>` : '';
-    return `<article class="ln st-${l.st} ${pend ? 'pend' : ''}" data-i="${i}"><div class="c-ar">${esc(k ? k.z : mo ? 'Mano de obra' : 'Refacción')}${urg}</div><div class="c-de"><b>${esc(op)}</b>${k && k.c.n ? `<small class="nt">${esc(k.c.n)}</small>` : ''}${thumbs(fts, 'Foto de ' + l.desc)}</div><div class="c-pr"><span>Precio</span><b>${l.st === 'gar' ? 'Garantía, sin costo' : money(imp(l))}</b>${cant}</div>${acc}${extra}</article>`;
+    const est = k ? k.c.e : 'nr';
+    const urg = est === 'ur' || est === 'px' ? `<span class="urg urg-${est}">${est === 'ur' ? 'Urgente' : 'Recomendado'}</span>` : '';
+    return `<article class="ln st-${l.st} ${pend ? 'pend' : ''}" data-i="${i}"><div class="c-se">${semaforo(est)}</div><div class="c-ar">${esc(k ? k.z : mo ? 'Mano de obra' : 'Refacción')}${urg}</div><div class="c-de"><b>${esc(op)}</b>${k && k.c.n ? `<small class="nt">${esc(k.c.n)}</small>` : ''}${thumbs(fts, 'Foto de ' + l.desc)}</div><div class="c-pr"><span>Precio</span><b>${l.st === 'gar' ? 'Garantía, sin costo' : money(imp(l))}</b>${cant}</div>${acc}${extra}</article>`;
   }
   function banner(o) {
     const L = o.lineas || [], pend = L.filter(l => l.st === 'pend').length;
@@ -98,13 +105,13 @@
     const h = hecho ? '¡Listo! Ya recibimos tu respuesta' : rev ? 'Resumen de tu servicio' : 'Tu moto necesita tu permiso';
     const p = hecho ? 'El taller ya fue avisado. No tienes que hacer nada más.' : rev ? 'Estos son los trabajos de tu orden.' : 'Solo haremos lo que tú autorices. Son 3 pasos:';
     const a = datosAg(o.suc), w = String(a.w || '').replace(/\D/g, '');
-    return `<section class="hero${hecho ? ' ok' : ''}" aria-label="Resumen"><div><h1>${h}</h1><p>${p}</p>${pend ? '<ol class="guia"><li><span>1</span>En cada trabajo, toca <b>Sí, hacerlo</b> o <b>No por ahora</b></li><li><span>2</span>Firma con tu dedo</li><li><span>3</span>Toca <b>Enviar mi respuesta</b></li></ol>' : ''}${w ? `<a class="duda" href="https://wa.me/${w.length === 10 ? '52' + w : w}" rel="noopener">¿Tienes dudas? Escríbenos por WhatsApp</a>` : ''}</div></section>`;
+    return `<section class="hero${hecho ? ' ok' : ''}" aria-label="Resumen"><div><h1>${h}</h1><p>${p}</p>${pend ? '<ol class="guia"><li><span>1</span>En cada trabajo, toca <b>Aceptar</b> o <b>Rechazar</b></li><li><span>2</span>Firma con tu dedo</li><li><span>3</span>Toca <b>Enviar mi respuesta</b></li></ol>' : ''}${w ? `<a class="duda" href="https://wa.me/${w.length === 10 ? '52' + w : w}" rel="noopener">¿Tienes dudas? Escríbenos por WhatsApp</a>` : ''}</div></section>`;
   }
   function cotizacion(o) {
     const L = o.lineas || [];
     if (!L.length) return sec('cot', 'Trabajos recomendados', '', '<p class="hint">Todavía no hay trabajos recomendados. Cuando estén listos los verás aquí para autorizarlos.</p>');
     const pend = L.filter(l => l.st === 'pend').length;
-    return sec('cot', pend ? 'Paso 1 · Elige cada trabajo' : 'Trabajos de tu moto', pend ? '<span id="avance"></span>' : '', `${pend > 1 ? `<button type="button" class="btn ghost" data-all>${IC.ok}Sí a todos los trabajos</button>` : ''}<div class="lns">${L.map(linea).join('')}</div>${pend ? '' : '<div class="tot" id="tot"></div>'}`);
+    return sec('cot', pend ? 'Paso 1 · Elige cada trabajo' : 'Trabajos de tu moto', pend ? '<span id="avance"></span>' : '', `${pend > 1 ? `<button type="button" class="btn ghost" data-all>${IC.ok}Aceptar todos los trabajos</button>` : ''}${leyenda}<div class="lns">${encab('Estado', 'Sección', 'Recomendación', 'Precio', 'Autorizado')}${L.map(linea).join('')}</div>${pend ? '' : '<div class="tot" id="tot"></div>'}`);
   }
 
   function resDec(o) {
@@ -128,13 +135,14 @@
     const c = o.chk || [], ll = o.llantas || [], bk = Object.keys(o.fotos).filter(k => /^bayoneta(_\d+)?$/.test(k)).sort((a, b) => (+a.slice(9) || 1) - (+b.slice(9) || 1));
     if (!(c.some(x => x.e !== 'nr') || ll.some(l => l.e !== 'nr' || l.med) || bk.length)) return '';
     const n = k => c.filter(x => x.e === k).length;
-    const con = c.map((x, i) => ({ x, i })).filter(y => y.x.e === 'ur' || y.x.e === 'px'), sin = c.map((x, i) => ({ x, i })).filter(y => y.x.e === 'ok' || y.x.e === 'nr');
-    const resumen = [n('ur') ? n('ur') + ' urgente' + (n('ur') > 1 ? 's' : '') : '', n('px') ? n('px') + ' recomendado' + (n('px') > 1 ? 's' : '') : '', n('ok') ? n('ok') + ' OK' : ''].filter(Boolean).join(' · ');
-    const filas = con.map(({ x, i }) => `<div class="zr">${ico(x.e)}<div><b>${esc(CATS[i][0])}</b>${x.op ? `<small>Recomendado: ${esc(x.op)}</small>` : ''}${x.n ? `<small>${esc(x.n)}</small>` : ''}${thumbs(fx(x), CATS[i][0])}</div></div>`).join('');
-    const okz = sin.length ? `<details class="okz"><summary>Puntos sin observaciones (${sin.length})</summary><ul class="zl">${sin.map(({ x, i }) => `<li>${ico(x.e)}${esc(CATS[i][0])}</li>`).join('')}</ul></details>` : '';
-    const llan = ll.filter(l => l.e !== 'nr' || l.med).map(l => `<div class="zr">${ico(l.e)}<div><b>Llanta ${esc(String(l.p).toLowerCase())}</b><div class="ll">${l.med ? `<span>Medida <b>${esc(l.med)}</b></span>` : ''}${l.des ? `<span>Desgaste <b>${esc(l.des)} mm</b></span>` : ''}${l.psi ? `<span>Presión <b>${esc(l.psi)} PSI</b></span>` : ''}</div>${l.op ? `<small>Recomendado: ${esc(l.op)}</small>` : ''}${l.n ? `<small>${esc(l.n)}</small>` : ''}${thumbs(fx(l), 'Llanta ' + l.p)}</div></div>`).join('');
-    const ace = bk.length && c.length < CATS.length ? `<div class="zr">${generico.replace('<svg', '<svg class="ico"')}<div><b>Aceite del motor</b><small>Bayoneta / drenado</small>${thumbs(bk.map(k => o.fotos[k].u), 'Aceite')}</div></div>` : '';
-    return sec('ins', 'Inspección de tu moto', resumen, filas + okz + llan + ace, true);
+    const resumen = [n('ur') ? n('ur') + ' urgente' + (n('ur') > 1 ? 's' : '') : '', n('px') ? n('px') + ' recomendado' + (n('px') > 1 ? 's' : '') : '', n('ok') ? n('ok') + ' bien' : ''].filter(Boolean).join(' · ');
+    const fila = (e, nombre, det, fts) => `<div class="rv">${semaforo(e)}<div class="rv-n">${esc(nombre)}</div><div class="rv-d">${det}</div>${fts.length ? `<div class="rv-f">${thumbs(fts, nombre)}</div>` : ''}</div>`;
+    const det = x => `${x.op ? `<span>${esc(x.op)}</span>` : ''}${x.n ? `<small>${esc(x.n)}</small>` : ''}`;
+    const filas = c.map((x, i) => CATS[i] ? fila(x.e, CATS[i][0], det(x), fx(x)) : '').join('');
+    const ace = bk.length && c.length < CATS.length ? fila('nr', 'Aceite del motor', '<small>Bayoneta / drenado</small>', bk.map(k => o.fotos[k].u).filter(Boolean)) : '';
+    const llan = ll.filter(l => l.e !== 'nr' || l.med).map(l => fila(l.e, 'Llanta ' + String(l.p).toLowerCase(),
+      `<span class="ll">${l.med ? `<span>Medida <b>${esc(l.med)}</b></span>` : ''}${l.des ? `<span>Desgaste <b>${esc(l.des)} mm</b></span>` : ''}${l.psi ? `<span>Presión <b>${esc(l.psi)} PSI</b></span>` : ''}</span>${det(l)}`, fx(l))).join('');
+    return sec('ins', 'Revisión de tu moto', resumen, leyenda + `<div class="tb">${encab('Estado', 'Sección', 'Recomendación')}${filas}${ace}</div>` + (llan ? `<div class="tb">${encab('Estado', 'Llantas', 'Informe')}${llan}</div>` : ''));
   }
   function carroceria(o) {
     const d = o.danos || [], ing = ingreso(o), danos = d.map((m, i) => ({ m, i })).filter(x => x.m.t !== REC && !PTS_EV.includes(x.m.t));
@@ -142,7 +150,7 @@
     return sec('car', 'Carrocería y fotos de ingreso', danos.length ? danos.length + ' detalle' + (danos.length > 1 ? 's' : '') : '', `
       ${ing.length ? `<div class="sub">Así llegó tu moto</div><div class="gal">${ing.map((u, j) => foto(u, 'Foto de ingreso ' + (j + 1), '')).join('')}</div>` : ''}
       ${danos.length ? `<div class="sub">Daños y detalles al recibir</div><div class="mw"><img src="img/moto.png" alt="Moto con ${danos.length} marca(s) numerada(s)">${danos.map(x => `<span class="mk" style="left:${x.m.x}%;top:${x.m.y}%" aria-hidden="true">${x.i + 1}</span>`).join('')}</div>
-        ${danos.map(x => `<div class="dn"><span class="no" aria-hidden="true">${x.i + 1}</span><div><b>${esc(x.m.t)}</b>${x.m.n ? `<p>${esc(x.m.n)}</p>` : ''}${thumbs(fx(x.m), 'Foto del detalle ' + (x.i + 1))}</div></div>`).join('')}` : ''}`, true);
+        ${danos.map(x => `<div class="dn"><span class="no" aria-hidden="true">${x.i + 1}</span><div><b>${esc(x.m.t)}</b>${x.m.n ? `<p>${esc(x.m.n)}</p>` : ''}${thumbs(fx(x.m), 'Foto del detalle ' + (x.i + 1))}</div></div>`).join('')}` : ''}`);
   }
   function pie(o) {
     const a = datosAg(o.suc), w = String(a.w || '').replace(/\D/g, ''), L = [];
@@ -209,7 +217,7 @@
     const L = O.lineas || [], faltan = L.map((l, i) => ({ l, i })).filter(x => x.l.st === 'pend' && !dec[x.i]);
     const nom = $('#nom').value.replace(/\s+/g, ' ').trim();
     let primero = null;
-    if (faltan.length) { err('e-gen', `Te falta contestar ${faltan.length} trabajo${faltan.length > 1 ? 's' : ''}: toca «Sí, hacerlo» o «No por ahora».`); primero = document.querySelector(`.ln[data-i="${faltan[0].i}"]`); }
+    if (faltan.length) { err('e-gen', `Te falta contestar ${faltan.length} trabajo${faltan.length > 1 ? 's' : ''}: toca «Aceptar» o «Rechazar».`); primero = document.querySelector(`.ln[data-i="${faltan[0].i}"]`); }
     if (nom.length < 3) { err('e-nom', 'Escribe tu nombre completo.'); primero = primero || $('#nom'); }
     if (!ink) { err('e-sig', 'Falta tu firma.'); primero = primero || $('#sigw'); }
     if (primero) { primero.scrollIntoView({ block: 'center' }); if (primero.focus) primero.focus({ preventScroll: true }); return; }
