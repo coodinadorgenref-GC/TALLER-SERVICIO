@@ -45,7 +45,7 @@
     if (!t.dataset.alt && /thumbnail/.test(t.src)) { t.dataset.alt = '1'; t.src = 'https://lh3.googleusercontent.com/d/' + m[1] + '=w1600'; return; }
     if (!t.dataset.px) { t.dataset.px = '1'; proxy(m[1]).then(d => { if (d && t.isConnected) t.src = d; }); }
   }, true);
-  const foto = (u, alt, cap, cls) => u ? `<button type="button" class="ph ${cls || ''}" data-zoom aria-label="Ampliar foto: ${esc(alt)}"><img loading="lazy" decoding="async" alt="" src="${esc(imgSrc(u))}">${cap ? `<span class="cap">${esc(cap)}</span>` : ''}</button>` : '';
+  const foto = (u, alt, cap, cls) => u ? `<button type="button" class="ph ${cls || ''}" data-zoom aria-label="Ampliar foto: ${esc(alt)}"><img loading="lazy" decoding="async" alt="" src="${esc(imgSrc(u).replace('sz=w1600', 'sz=w500'))}">${cap ? `<span class="cap">${esc(cap)}</span>` : ''}</button>` : '';
   const thumbs = (list, alt) => { list = list.filter(Boolean); return list.length ? `<div class="th">${list.map((u, j) => foto(u, alt + ' ' + (j + 1), '', 'sm')).join('')}</div>` : ''; };
   const sec = (id, titulo, nota, cuerpo, plegable) => plegable
     ? `<details class="sec" id="s-${id}"><summary class="sec-h"><span>${titulo}</span>${nota ? `<span class="n">${nota}</span>` : ''}</summary><div class="sec-b">${cuerpo}</div></details>`
@@ -83,27 +83,28 @@
     const cant = !mo && Number(l.cant) > 1 ? `<small>${l.cant} × ${money(l.precio)}</small>` : '';
     const dc = (st, cls, ic, t) => `<button type="button" class="dc ${cls}" data-d="${st}" aria-pressed="${!!d && d.st === st}">${ic}${t}</button>`;
     const acc = pend
-      ? `<div class="act" role="group" aria-label="Tu decisión para ${esc(l.desc)}">${dc('aut', 'ok', IC.ok, 'Aceptar')}${dc('rech', 'no', IC.x, 'Rechazar')}</div>`
+      ? `<div class="preg">¿Quieres que hagamos este trabajo?</div><div class="act" role="group" aria-label="Tu respuesta para ${esc(l.desc)}">${dc('aut', 'ok', IC.ok, 'Sí, hacerlo')}${dc('rech', 'no', IC.x, 'No por ahora')}</div>`
       : `<div class="stat">${chip(LN_ST[l.st] || LN_ST.pend)}</div>`;
     const extra = pend
-      ? `<label class="mot" ${d && d.st === 'rech' ? '' : 'hidden'}>Motivo (opcional)<select data-mot>${['', ...MOTIVOS].map(m => `<option value="${esc(m)}" ${d && d.mot === m ? 'selected' : ''}>${m || 'Elige un motivo'}</option>`).join('')}</select></label>`
+      ? `<label class="mot" ${d && d.st === 'rech' ? '' : 'hidden'}>¿Por qué no? (opcional)<select data-mot>${['', ...MOTIVOS].map(m => `<option value="${esc(m)}" ${d && d.mot === m ? 'selected' : ''}>${m || 'Elige un motivo'}</option>`).join('')}</select></label>`
       : (l.st === 'rech' ? `<span class="hint mot-t">${l.mot ? esc(l.mot) + '. ' : ''}Queda pendiente; tu taller te lo recordará.</span>` : '');
-    return `<article class="ln st-${l.st} ${pend ? 'pend' : ''}${k && k.c.e && EST[k.c.e] ? ' sv-' + k.c.e : ''}" data-i="${i}"><span class="c-ic">${icono}</span><div class="c-ar">${esc(k ? k.z : mo ? 'Mano de obra' : 'Refacción')}</div><div class="c-de"><b>${esc(op)}</b>${k && k.c.n ? `<small class="nt">${esc(k.c.n)}</small>` : ''}${thumbs(fts, 'Evidencia de ' + l.desc)}</div><div class="c-pr"><b>${l.st === 'gar' ? 'Garantía' : money(imp(l))}</b>${cant}</div><div class="c-au">${acc}</div>${extra}</article>`;
+    const urg = k && (k.c.e === 'ur' || k.c.e === 'px') ? `<span class="urg urg-${k.c.e}">${k.c.e === 'ur' ? 'Urgente' : 'Recomendado'}</span>` : '';
+    return `<article class="ln st-${l.st} ${pend ? 'pend' : ''}" data-i="${i}"><div class="c-ar">${esc(k ? k.z : mo ? 'Mano de obra' : 'Refacción')}${urg}</div><div class="c-de"><b>${esc(op)}</b>${k && k.c.n ? `<small class="nt">${esc(k.c.n)}</small>` : ''}${thumbs(fts, 'Foto de ' + l.desc)}</div><div class="c-pr"><span>Precio</span><b>${l.st === 'gar' ? 'Garantía, sin costo' : money(imp(l))}</b>${cant}</div>${acc}${extra}</article>`;
   }
   function banner(o) {
     const L = o.lineas || [], pend = L.filter(l => l.st === 'pend').length;
     if (!L.length) return '';
     const hecho = !!o.auth && !pend, rev = !pend && !o.auth;
-    const h = hecho ? 'Tu orden está autorizada' : rev ? 'Resumen de tu servicio' : 'Revisa y autoriza tu servicio';
-    const p = hecho ? 'Gracias. El taller ya fue avisado y continuará con los trabajos que aceptaste.' : rev ? 'Estos son los trabajos de tu orden y su estado.' : 'Acepta o rechaza cada trabajo recomendado y firma. Solo se realiza lo que tú autorices.';
-    return `<section class="hero${hecho ? ' ok' : ''}" aria-label="Resumen">${hecho ? IC.ok : ''}<div><h1>${h}</h1><p>${p}</p>${pend ? '<ol class="steps"><li><span>1</span>Revisa</li><li><span>2</span>Decide</li><li><span>3</span>Firma y envía</li></ol>' : ''}</div></section>`;
+    const h = hecho ? '¡Listo! Ya recibimos tu respuesta' : rev ? 'Resumen de tu servicio' : 'Tu moto necesita tu permiso';
+    const p = hecho ? 'El taller ya fue avisado. No tienes que hacer nada más.' : rev ? 'Estos son los trabajos de tu orden.' : 'Solo haremos lo que tú autorices. Son 3 pasos:';
+    const a = datosAg(o.suc), w = String(a.w || '').replace(/\D/g, '');
+    return `<section class="hero${hecho ? ' ok' : ''}" aria-label="Resumen"><div><h1>${h}</h1><p>${p}</p>${pend ? '<ol class="guia"><li><span>1</span>En cada trabajo, toca <b>Sí, hacerlo</b> o <b>No por ahora</b></li><li><span>2</span>Firma con tu dedo</li><li><span>3</span>Toca <b>Enviar mi respuesta</b></li></ol>' : ''}${w ? `<a class="duda" href="https://wa.me/${w.length === 10 ? '52' + w : w}" rel="noopener">¿Tienes dudas? Escríbenos por WhatsApp</a>` : ''}</div></section>`;
   }
   function cotizacion(o) {
     const L = o.lineas || [];
     if (!L.length) return sec('cot', 'Trabajos recomendados', '', '<p class="hint">Todavía no hay trabajos recomendados. Cuando estén listos los verás aquí para autorizarlos.</p>');
     const pend = L.filter(l => l.st === 'pend').length;
-    const leg = `<ul class="leg" aria-label="Leyenda de estados">${['ur', 'px', 'ok', 'nr'].map(k => `<li class="lg-${k}">${ico(k, true)}${EST[k][1]}</li>`).join('')}</ul>`;
-    return sec('cot', 'Trabajos recomendados', pend ? pend + ' por autorizar' : 'Revisados', `${leg}${pend > 1 ? `<button type="button" class="btn ghost" data-all>${IC.ok}Aceptar todo</button>` : ''}<div class="lns"><div class="lh" aria-hidden="true"><span></span><span>Área</span><span>Descripción</span><span class="r">Precio</span><span>Autorización</span></div>${L.map(linea).join('')}</div><div class="tot" id="tot" aria-live="polite"></div>`);
+    return sec('cot', pend ? 'Paso 1 · Elige cada trabajo' : 'Trabajos de tu moto', pend ? '<span id="avance"></span>' : '', `${pend > 1 ? `<button type="button" class="btn ghost" data-all>${IC.ok}Sí a todos los trabajos</button>` : ''}<div class="lns">${L.map(linea).join('')}</div>${pend ? '' : '<div class="tot" id="tot"></div>'}`);
   }
 
   function resDec(o) {
@@ -114,12 +115,12 @@
     const pend = (o.lineas || []).some(l => l.st === 'pend');
     if (o.auth && !pend) return sec('aut', 'Tu autorización', '', `<div class="ok-box" role="status">${IC.ok}<div><b>${msgOk ? '¡Listo! Recibimos tu autorización.' : 'Ya autorizaste esta orden.'}</b>${esc(o.auth.n)} · ${esc(fdt(o.auth.t))}<br>${resDec(o)}El taller ya fue avisado.</div></div>${o.firma ? `<img class="sg-img" alt="Firma de ${esc(o.auth.n)}" src="${esc(imgSrc(o.firma))}">` : ''}`);
     if (!pend) return '';
-    return sec('aut', 'Autoriza y firma', '', `<div id="autorizar" tabindex="-1"></div>
-      <div class="rs" id="rs" aria-live="polite"></div>
-      <label class="f" for="nom">Nombre completo<input type="text" id="nom" autocomplete="name" aria-describedby="e-nom" value="${esc(o.cliente || '')}"></label><div class="err" id="e-nom" role="alert" hidden></div>
+    return sec('aut', 'Paso 2 · Firma y envía', '', `<div id="autorizar" tabindex="-1"></div>
+      <div class="total" aria-live="polite"><span>Total a pagar</span><b id="total-final">$0</b></div>
+      <label class="f" for="nom">Tu nombre completo<input type="text" id="nom" autocomplete="name" aria-describedby="e-nom" value="${esc(o.cliente || '')}"></label><div class="err" id="e-nom" role="alert" hidden></div>
       <div class="f"><span id="sig-l">Firma con tu dedo</span><div class="sig" id="sigw"><canvas id="sig" role="img" aria-labelledby="sig-l"></canvas><span class="ph-t">Firma aquí</span></div></div>
       <div class="err" id="e-sig" role="alert" hidden></div><div class="err" id="e-gen" role="alert" hidden></div>
-      <div class="row2"><button type="button" class="btn ghost" id="sig-c">Borrar</button><button type="button" class="btn pri" id="enviar">${IC.pen}Guardar y enviar autorización</button></div>
+      <div class="row2"><button type="button" class="btn ghost" id="sig-c">Borrar</button><button type="button" class="btn pri" id="enviar">${IC.pen}Enviar mi respuesta</button></div>
       <details class="leyenda"><summary>Condiciones</summary><p class="small">Autorizo los trabajos que acepté y los importes indicados. ${esc(LEYENDA)}</p></details>`);
   }
 
@@ -156,20 +157,19 @@
   /* ---------- Render ---------- */
   function vista() {
     const o = O, pend = (o.lineas || []).some(l => l.st === 'pend');
-    $('#app').innerHTML = cabecera(o) + `<main class="wrap" id="principal">${banner(o)}${datos(o)}${cotizacion(o)}${inspeccion(o)}${carroceria(o)}${autorizacion(o)}${pie(o)}</main>
-      <div class="cta" id="cta" hidden><div class="cta-i"><div><small id="cta-n">Por autorizar</small><b id="cta-t">$0</b></div><a class="btn pri" href="#autorizar">Firmar y enviar</a></div></div>`;
+    $('#app').innerHTML = cabecera(o) + `<main class="wrap" id="principal">${banner(o)}${datos(o)}${cotizacion(o)}${autorizacion(o)}${inspeccion(o)}${carroceria(o)}${pie(o)}</main>
+      <div class="cta" id="cta" hidden><div class="cta-i"><div><small>Total a pagar</small><b id="cta-t">$0</b></div><a class="btn pri" href="#autorizar">Ir a firmar</a></div></div>`;
     $('#app').removeAttribute('aria-busy');
     document.title = 'Orden de trabajo · ' + o.folio;
     pintaTot();
     if (pend) { iniciaFirma(); const f = $('#autorizar'); if ('IntersectionObserver' in window && f) new IntersectionObserver(es => { const c = $('#cta'); if (c) c.hidden = es[0].isIntersecting; }).observe(f); }
   }
   function pintaTot() {
-    const t = totales(), el = $('#tot'); if (!el) return;
-    el.innerHTML = `<span>Autorizado <b>${money(t.aut)}</b></span>${t.gar ? `<span>Garantía ${money(t.gar)}</span>` : ''}${t.rech ? `<span>No autorizado ${money(t.rech)}</span>` : ''}${t.pend ? `<span>Por decidir ${money(t.pend)}</span>` : ''}<span class="big">Total ${money(t.aut)}</span>`;
-    const rs = $('#rs'); if (rs) { let a = 0, r = 0, f = 0; (O.lineas || []).forEach((l, i) => { if (l.st !== 'pend') return; const d = dec[i]; if (!d) f++; else if (d.st === 'aut') a++; else r++; }); rs.innerHTML = `<div><b>${a}</b><span>Aceptados</span></div><div><b>${r}</b><span>Rechazados</span></div><div><b>${f}</b><span>Por decidir</span></div><div class="tt"><b>${money(t.aut)}</b><span>Total a pagar</span></div>`; }
-    const c = $('#cta'), ct = $('#cta-t'), cn = $('#cta-n'); if (ct) ct.textContent = money(t.aut);
-    if (cn) { const f = (O.lineas || []).filter((l, i) => l.st === 'pend' && !dec[i]).length; cn.textContent = f ? f + ' por decidir · total a pagar' : 'Total a pagar'; }
-    if (c && !$('#autorizar')) c.hidden = true;
+    const t = totales(), L = O.lineas || [], pend = L.map((l, i) => i).filter(i => L[i].st === 'pend'), hechas = pend.filter(i => dec[i]).length;
+    const el = $('#tot'); if (el) el.innerHTML = `<span class="big">Total a pagar ${money(t.aut)}</span>`;
+    const tf = $('#total-final'); if (tf) tf.textContent = money(t.aut);
+    const av = $('#avance'); if (av) av.textContent = `${hechas} de ${pend.length} contestados`;
+    const ct = $('#cta-t'); if (ct) ct.textContent = money(t.aut);
   }
 
   /* ---------- Decisiones ---------- */
@@ -184,7 +184,7 @@
     if (b) { const i = +b.closest('.ln').dataset.i, st = b.dataset.d; dec[i] = dec[i] && dec[i].st === st ? undefined : { st, mot: (dec[i] && dec[i].mot) || '' }; if (!dec[i]) delete dec[i]; pintaLinea(i); pintaTot(); return; }
     if (e.target.closest('[data-all]')) { O.lineas.forEach((l, i) => { if (l.st === 'pend') { dec[i] = { st: 'aut', mot: '' }; pintaLinea(i); } }); pintaTot(); return; }
     const z = e.target.closest('[data-zoom]');
-    if (z) { const lb = $('#lb'), im = z.querySelector('img'); lb.querySelector('img').src = im.currentSrc || im.src; lb.querySelector('img').alt = z.getAttribute('aria-label').replace('Ampliar foto: ', ''); if (lb.showModal) lb.showModal(); return; }
+    if (z) { const lb = $('#lb'), im = z.querySelector('img'); lb.querySelector('img').src = (im.currentSrc || im.src).replace('sz=w500', 'sz=w1600'); lb.querySelector('img').alt = z.getAttribute('aria-label').replace('Ampliar foto: ', ''); if (lb.showModal) lb.showModal(); return; }
     if (e.target.closest('.lb-x') || e.target === $('#lb')) $('#lb').close();
   });
   document.addEventListener('change', e => { const s = e.target.closest('[data-mot]'); if (s) { const i = +s.closest('.ln').dataset.i; if (dec[i]) dec[i].mot = s.value; } });
@@ -209,7 +209,7 @@
     const L = O.lineas || [], faltan = L.map((l, i) => ({ l, i })).filter(x => x.l.st === 'pend' && !dec[x.i]);
     const nom = $('#nom').value.replace(/\s+/g, ' ').trim();
     let primero = null;
-    if (faltan.length) { err('e-gen', `Falta decidir ${faltan.length} trabajo${faltan.length > 1 ? 's' : ''}: acepta o rechaza cada uno.`); primero = document.querySelector(`.ln[data-i="${faltan[0].i}"]`); }
+    if (faltan.length) { err('e-gen', `Te falta contestar ${faltan.length} trabajo${faltan.length > 1 ? 's' : ''}: toca «Sí, hacerlo» o «No por ahora».`); primero = document.querySelector(`.ln[data-i="${faltan[0].i}"]`); }
     if (nom.length < 3) { err('e-nom', 'Escribe tu nombre completo.'); primero = primero || $('#nom'); }
     if (!ink) { err('e-sig', 'Falta tu firma.'); primero = primero || $('#sigw'); }
     if (primero) { primero.scrollIntoView({ block: 'center' }); if (primero.focus) primero.focus({ preventScroll: true }); return; }
@@ -223,19 +223,35 @@
       msgOk = true; dec = {}; await cargar(); scrollTo({ top: 0 });
     } catch (ex) {
       err('e-gen', String(ex.message || ex) + ' Revisa tu conexión e inténtalo de nuevo.');
-      b.disabled = false; b.innerHTML = IC.pen + 'Guardar y enviar autorización';
+      b.disabled = false; b.innerHTML = IC.pen + 'Enviar mi respuesta';
     }
   }
 
   /* ---------- Carga ---------- */
   function fallo(t, d) { $('#app').innerHTML = `<div class="msg" role="alert"><h1>${esc(t)}</h1><p>${esc(d)}</p></div>`; $('#app').removeAttribute('aria-busy'); }
+  let viejo = false;
+  const CK = 'oc_' + FOLIO;
+  const guardaCopia = o => { try { localStorage.setItem(CK, JSON.stringify({ k: TOK, o })); } catch { } };
+  const leeCopia = () => { try { const c = JSON.parse(localStorage.getItem(CK)); return c && c.k === TOK ? c.o : null; } catch { return null; } };
+  function pon(o) { O = o; O.fotos = O.fotos || {}; if (O.contacto) window.CONTACTO_PUB = { [O.suc]: O.contacto }; vista(); }
+  // Mientras se confirma con el taller no se puede enviar: la copia guardada podría estar atrasada.
+  function bloquea(t) { const b = $('#enviar'); if (!b) return; b.disabled = !!t; b.innerHTML = t || IC.pen + 'Enviar mi respuesta'; }
   async function cargar() {
     if (!FOLIO || !TOK) return fallo('Enlace incompleto', 'Pide a tu taller que te vuelva a enviar el enlace.');
+    const copia = !O && leeCopia();
+    if (copia) { viejo = true; pon(copia); bloquea('Actualizando…'); }
     try {
       const r = await api.taller({ action: 'verOrden', folio: FOLIO, tok: TOK });
-      if (!r.success) return fallo('No pudimos abrir tu orden', r.message || 'Pide a tu taller que te envíe un enlace nuevo.');
-      O = r.orden; O.fotos = O.fotos || {}; if (O.contacto) window.CONTACTO_PUB = { [O.suc]: O.contacto }; vista();
-    } catch { fallo('Sin conexión', 'Revisa tu internet e intenta de nuevo en unos segundos.'); }
+      if (!r.success) { try { localStorage.removeItem(CK); } catch { } return fallo('No pudimos abrir tu orden', r.message || 'Pide a tu taller que te envíe un enlace nuevo.'); }
+      const igual = viejo && JSON.stringify(r.orden) === JSON.stringify(leeCopia());
+      guardaCopia(r.orden); viejo = false;
+      if (igual) return bloquea('');
+      if (O && JSON.stringify(O.lineas) !== JSON.stringify(r.orden.lineas)) dec = {};
+      pon(r.orden);
+    } catch {
+      if (viejo) return bloquea('Sin conexión: vuelve a abrir el enlace');
+      fallo('Sin conexión', 'Revisa tu internet e intenta de nuevo en unos segundos.');
+    }
   }
   cargar();
 })();
