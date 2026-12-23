@@ -794,15 +794,16 @@ const acts={
  wa:async()=>{if(O(D)&&O(D).tipo==='G')return toast('Las garantías son solo para la agencia: no se envían al cliente','inf');const o=O(D),L=o.lineas.filter(l=>l.st!=='rech');if(!L.length)return toast('No hay conceptos que enviar');
   if(L.some(l=>!Number(l.precio)&&l.st!=='gar')&&!(await ask({t:'Conceptos sin precio',m:'Hay conceptos sin precio. ¿Enviar de todos modos?',ok:'Enviar',tipo:'err'})))return;
   const tel=String(o.tel||'').replace(/\D/g,'');if(!tel)return toast('Captura el WhatsApp del cliente');
-  const w=window.open('about:blank','_blank');   // se abre en el toque (gesto del usuario) y se llena cuando la orden ya está en el servidor
-  if(w)try{w.document.write('<meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">Preparando el enlace de WhatsApp…</p>')}catch{}
-  if(!o.tok)o.tok=nuevoTok();touch(o);toast('Preparando el enlace…','inf');
-  if(!(await subirOrden(o))){if(w)w.close();return toast('No se pudo subir la orden: '+(syncMsg||'revisa tu conexión y vuelve a intentar'))}
-  const er=await enlaceListo(o);if(er){if(w)w.close();return toast(er)}
+  // Si la orden ya está en el servidor con su enlace y sin cambios pendientes, WhatsApp se abre al instante (sin volver a subirla).
+  const lista=enlaceSubido(o);
+  const w=window.open('about:blank','_blank');   // se abre en el toque (gesto del usuario)
+  if(!lista){const nf=(JSON.stringify(o).match(/"data:/g)||[]).length,av=nf?'Subiendo '+nf+(nf>1?' archivos':' archivo')+' de la orden…':'Preparando el enlace de WhatsApp…';
+   if(w)try{w.document.write('<meta name="viewport" content="width=device-width"><p style="font:18px sans-serif;padding:24px">'+av+'</p>')}catch{}
+   if(!o.tok)o.tok=nuevoTok();touch(o);toast(av,'inf');
+   if(!(await subirOrden(o))){if(w)w.close();return toast('No se pudo subir la orden: '+(syncMsg||'revisa tu conexión y vuelve a intentar'))}}
   const u='https://wa.me/'+(tel.length===10?'52'+tel:tel)+'?text='+encodeURIComponent(`Hola ${o.cliente}, te compartimos la orden de trabajo de tu ${o.modelo} (${o.folio}) de ${o.suc}. Revisa los trabajos recomendados y autoriza con tu firma aquí:\n${linkCliente(o)}`);
   o.vb=Date.now();touch(o);if(w)w.location.href=u;else location.href=u;renderDrawer();sync()},
- vblink:async()=>{const o=O(D);if(o.tipo==='G')return toast('Las garantías son solo para la agencia: no se envían al cliente','inf');if(!o.tok)return toast('Primero envía el visto bueno para generar el enlace');if(!(await subirOrden(o)))return toast('No se pudo subir la orden: revisa tu conexión');
-  {const er=await enlaceListo(o);if(er)return toast(er)}
+ vblink:async()=>{const o=O(D);if(o.tipo==='G')return toast('Las garantías son solo para la agencia: no se envían al cliente','inf');if(!o.tok)return toast('Primero envía el visto bueno para generar el enlace');if(!enlaceSubido(o)&&!(await subirOrden(o)))return toast('No se pudo subir la orden: revisa tu conexión');
   try{await navigator.clipboard.writeText(linkCliente(o));toast('Enlace copiado')}catch{toast('No se pudo copiar el enlace: '+linkCliente(o))}},
  walisto:()=>{const o=O(D);if(o.tipo==='G')return toast('Las garantías son solo para la agencia: no se envían al cliente','inf');o.listo=true;touch(o);wa(o.tel,`Hola ${o.cliente}, tu ${o.modelo} (${o.folio}) está lista para entrega en ${o.suc}. Total a pagar: ${money(tot(o).aut)}.`)},
  cr:()=>{const o=O(D);if(o.t.ini){o.t.acum=ms(o);o.t.ini=null}else o.t.ini=Date.now();touch(o);renderDrawer();renderMain()},
@@ -1028,10 +1029,8 @@ const nuevoTok=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toSt
 const linkCliente=o=>new URL('cliente.html',location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
 async function subirOrden(o){if(!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
   try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){syncMsg=r.message||'error del servidor';return false}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
-// Comprueba que el Apps Script ya tiene el enlace del cliente (v6) y que abre esta orden; así no se manda un enlace que no sirve.
-async function enlaceListo(o){let v=null;try{v=await api.taller({action:'verOrden',folio:o.folio,tok:o.tok})}catch{}
-  if(v&&v.success)return'';if(!v)return'No se pudo comprobar el enlace: revisa tu conexión';
-  return/desconocida/i.test(v.message||'')?'Falta actualizar el Apps Script a la versión 6: sin eso el enlace no abre. Pega el código nuevo y publica una nueva versión':'No se pudo comprobar el enlace: '+(v.message||'sin respuesta')}
+// El enlace ya sirve: tiene token y la orden no tiene cambios sin subir.
+const enlaceSubido=o=>!!o.tok&&!S.dirty.includes(o.folio);
 // La autorización que el cliente hizo desde el enlace se aplica aunque la orden esté abierta o con cambios pendientes.
 function aplicaAuth(l,ro){const a=ro.auth;if(!a||(l.auth&&l.auth.t>=a.t))return false;l.auth=a;if(ro.firmas&&ro.firmas.aut)(l.firmas=l.firmas||{}).aut=ro.firmas.aut;
   (a.d||[]).forEach(d=>{const x=l.lineas[d.i];if(x&&x.desc===d.desc){x.st=d.st;if(d.mot)x.mot=d.mot;if(d.st==='rech'&&!x.seg)x.seg=d.seg||addD(30)}});return true}
@@ -1055,7 +1054,7 @@ async function sync(){if(revisaInact()||!sesion||syncing||!navigator.onLine){if(
    if(!S.colabT||Date.now()-S.colabT>3e5)await leeColab();await leeMO();
    await syncCitas();
    // 2) subir lo pendiente
-   for(const f of [...S.dirty]){const o=O(f);if(!o){S.dirty=S.dirty.filter(x=>x!==f);continue}const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){err=(r.message||'error del servidor')+' ('+f+')';continue}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==f)}
+   for(const f of [...S.dirty]){const o=O(f);if(!o){S.dirty=S.dirty.filter(x=>x!==f);continue}if(!o.tok&&o.tipo!=='G')o.tok=nuevoTok();const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){err=(r.message||'error del servidor')+' ('+f+')';continue}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==f)}
    save()}catch(e){err=String(e&&e.message||e)}syncMsg=err;syncing=false;pintaSyn();precargaFolios(topTipos());
   if(fotoPend){if(!err&&!S.dirty.length){fotoPend=false;fotoErr=false;toast('Foto sincronizada: ya se puede ver en la PC')}else if(err&&!fotoErr){fotoErr=true;toast('La foto quedó guardada en este dispositivo, pero no se pudo subir: '+err)}}
   if(!err&&S.dirty.length)syncSoon(2500)}
