@@ -1037,7 +1037,7 @@ function aplicaAuth(l,ro){const a=ro.auth;if(!a||(l.auth&&l.auth.t>=a.t))return 
   (a.d||[]).forEach(d=>{const x=l.lineas[d.i];if(x&&x.desc===d.desc){x.st=d.st;if(d.mot)x.mot=d.mot;if(d.st==='rech'&&!x.seg)x.seg=d.seg||addD(30)}});return true}
 // El cliente ya decidió desde el enlace: la orden pasa sola a la columna Autorizado (también las que ya tenían la autorización guardada).
 const autoEtapa=l=>{if(!l||!l.auth||l.auth.mv)return false;l.auth.mv=1;if(idx(l.etapa)<0||idx(l.etapa)>=idx('autorizado'))return false;logH(l,'Etapa: Autorizado (el cliente autorizó desde el enlace)');l.etapa='autorizado';touch(l);return true};
-async function sync(){if(!sesion||syncing||!navigator.onLine){if(sesion&&!navigator.onLine){syncMsg='sin internet';pintaSyn()}return}syncing=true;let err='';
+async function sync(){if(revisaInact()||!sesion||syncing||!navigator.onLine){if(sesion&&!navigator.onLine){syncMsg='sin internet';pintaSyn()}return}syncing=true;let err='';
   try{for(const f of [...(S.del||[])]){const r=await api.taller({action:'eliminarOrden',folio:f});if(r.success)S.del=S.del.filter(x=>x!==f);else{err=r.message||'error del servidor';if(/Solo un administrador/.test(r.message||''))S.del=S.del.filter(x=>x!==f)}}
    // 1) bajar lo que hay en la hoja (y juntar las fotos que subieron otros dispositivos)
    const r=await api.taller({action:'listarOrdenes'});
@@ -1067,10 +1067,23 @@ async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'})
 setInterval(sync,30000);setInterval(()=>{if(view!=='board')return;document.querySelectorAll('.card.k[data-f]').forEach(el=>{const o=O(el.dataset.f),ki=el.querySelector('.ki');if(!o||!ki)return;const a=ki.querySelector('.alr');if(a)a.remove();ki.insertAdjacentHTML('beforeend',alertaH(o,!el.classList.contains('cc')))})},30000);matchMedia('(min-width:700px)').addEventListener('change',()=>{if(view==='board')renderMain()});addEventListener('resize',ajustaKan);setInterval(()=>{pintaSyn();if(pendDr&&!escribiendo()){pendDr=false;renderDrawer()}},2000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- sesión, tema y mantenimiento (estilo REPORTEADOR) ---------- */
-const SK='taller_sesion',APP_BUILD='Moto Service GC · v72 · 22-12-26';
-const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!(s.duracionSesionMs&&Date.now()-s.loginTime>s.duracionSesionMs))return s}catch{}}return null};
+const SK='taller_sesion',APP_BUILD='Moto Service GC · v73 · 22-12-26';
+// La sesión se cierra tras 1 hora SIN USO (toques, teclado o desplazamiento). Mientras se use, no vence.
+const INACT_MS=60*60*1000,AK='taller_act';
+let actT=0;
+const ultAct=()=>{try{return +localStorage.getItem(AK)||0}catch{return actT}};
+const marcaAct=()=>{actT=Date.now();try{localStorage.setItem(AK,actT)}catch{}};
+const inactiva=()=>{const t=ultAct();return !!t&&Date.now()-t>INACT_MS};
+const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!inactiva())return s}catch{}}return null};
 const borrarSes=()=>{try{sessionStorage.removeItem(SK);localStorage.removeItem(SK)}catch{}};
-const sesionCaida=()=>{borrarSes();sesion=null;pintaLogin();const m=$('#lg-m');if(m){m.className='lg-m err';m.textContent='Tu sesión venció o se abrió en otra app. Vuelve a entrar; tus cambios pendientes siguen guardados.'}};
+const sesionCaida=txt=>{borrarSes();sesion=null;pintaLogin();const m=$('#lg-m');if(m){m.className='lg-m err';m.textContent=txt||'Tu sesión venció o se abrió en otra app. Vuelve a entrar; tus cambios pendientes siguen guardados.'}};
+function revisaInact(){if(!sesion||!inactiva())return false;const s=sesion;
+  try{fetch(CATALOGO_API,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'cerrarSesionServidor',correo:s.correo,token:s.token})}).catch(()=>{})}catch{}
+  sesionCaida('La sesión se cerró tras 1 hora sin uso. Tus cambios pendientes siguen guardados.');return true}
+function usoApp(){if(!sesion||revisaInact())return;if(Date.now()-actT>15000)marcaAct()}
+['pointerdown','keydown','input','wheel','touchstart','scroll'].forEach(ev=>addEventListener(ev,usoApp,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisaInact()});
+setInterval(revisaInact,30000);
 const pintaLogin=()=>{$('#login').style.display=sesion?'none':'flex'};
 async function iniciarSesion(){
   const c=$('#lg-u').value.trim(),p=$('#lg-p').value.trim(),rec=$('#lg-r').checked,m=$('#lg-m'),b=$('#lg-b');
@@ -1086,7 +1099,7 @@ async function iniciarSesion(){
     if(!agencia){m.className='lg-m err';m.textContent='Tu cuenta no tiene agencia asignada. Contacta al administrador.';
       try{fetch(CATALOGO_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'cerrarSesionServidor',correo:r.correo||c,token:r.token})}).catch(()=>{})}catch{}
       return}
-    sesion={correo:r.correo||c,token:r.token,nombre:r.nombre||'',esAdmin:!!r.esAdmin,esGerente:!!r.esGerente,esVendedor:!!r.esVendedor,agencia,duracionSesionMs:r.duracionSesionMs,loginTime:Date.now()};
+    sesion={correo:r.correo||c,token:r.token,nombre:r.nombre||'',esAdmin:!!r.esAdmin,esGerente:!!r.esGerente,esVendedor:!!r.esVendedor,agencia,duracionSesionMs:r.duracionSesionMs,loginTime:Date.now()};marcaAct();
     try{sessionStorage.setItem(SK,JSON.stringify(sesion));if(rec)localStorage.setItem(SK,JSON.stringify(sesion))}catch{}
     $('#lg-p').value='';m.textContent='';pintaLogin();aplicaAg();render();sync();cargaCat(true)
   }catch{m.className='lg-m err';m.textContent='Error de conexión. Intenta de nuevo.'}
@@ -1123,7 +1136,7 @@ IDB.open().then(async ok=>{
     try{localStorage.removeItem('taller_v2')}catch{}}
   $('#ftipo').innerHTML='<option value="">Todos los tipos</option>'+Object.entries(TIPOS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
   S.orders=S.orders||[];S.dirty=S.dirty||[];S.inv=S.inv||[];S.seq=S.seq||{};S.del=S.del||[];S.tarifas=S.tarifas||{};S.tarPend=S.tarPend||{};S.mo=S.mo||[];S.horarios=S.horarios||{};S.horPend=S.horPend||{};S.colab=S.colab||[];S.orders.forEach(migEt);
-  sesion=leerSes();aplicarTema();pintaLogin();aplicaAg();render();sync();if(sesion)cargaCat(true)});
+  sesion=leerSes();if(sesion&&!ultAct())marcaAct();aplicarTema();pintaLogin();aplicaAg();render();sync();if(sesion)cargaCat(true)});
 
 Object.assign(acts,{
  ctnueva:()=>{if(!S.suc)return acts.agpick();ctForm({id:ctNuevoId(),f:agd<iso()?iso():agd,t:'',mec:'',tipo:'SP',dur:60})},
