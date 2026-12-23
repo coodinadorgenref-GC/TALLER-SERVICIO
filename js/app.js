@@ -188,6 +188,10 @@ function pintaFaltas(o){if(!o)return;if(o.enCita){const ft=document.querySelecto
   ['marca','modelo','anio','vin','km','comb'].forEach(k=>document.querySelectorAll('#drawer [data-p="'+k+'"]').forEach(e=>{const m=ks.includes(k);e.classList.toggle('miss',m);if(m)e.setAttribute('aria-invalid','true');else e.removeAttribute('aria-invalid');const l=e.closest('label');if(l)l.classList.toggle('miss',m)}));
   const ft=document.querySelector('#drawer .dft');if(ft)ft.innerHTML=foot(o);
   const nb=document.querySelector('#drawer .drh .nxt');if(nb){nb.disabled=!!b;nb.title=b||'Siguiente etapa: '+(ETAPAS[idx(n)]||[])[1]}}
+// Próximo servicio: fecha de ingreso + PROX.meses y km capturado + PROX.km. Lo que se escribe a mano ya no se recalcula.
+function autoProx(o){if(o.tipo==='G')return;const p=o.prox||(o.prox={f:'',km:''});if(p.cerr)return;
+  if(!p.f||p.af){const d=new Date(o.fing||o.cre||Date.now()),dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+PROX.meses);d.setDate(Math.min(dia,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));p.f=iso(d);p.af=1}
+  const km=+String(o.km||'').replace(/\D/g,'');if((!p.km||p.ak)&&km){p.km=String(km+PROX.km);p.ak=1}}
 function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa la orden de la cita a Recepción (Siguiente)';if(o.etapa==='entregado'&&dest!=='entregado')return'La orden ya fue entregada: no puede regresar a etapas anteriores';const i=idx(o.etapa),j=idx(dest);if(j<i&&o.auth&&dest!=='taller')return'El cliente ya firmó la autorización: solo se puede regresar a Taller para trabajarlo';if(j<=i)return'';
   if(o.etapa==='recepcion'){autoMarca(o);
     const fv=vehFalta(o).map(x=>x[1]);
@@ -196,13 +200,15 @@ function puede(o,dest){normChk(o);if(o.enCita)return citaFalta(o)||'Primero pasa
     if(o.nuevo&&!String(o.fcompra||'').trim())return'Captura la fecha de compra (vehículo nuevo)';
     if(fv.length)return'Faltan datos del vehículo: '+fv.join(', ');
     if(!nRecep(o))return'Faltan las fotos de ingreso: en Daños y detalles marca un punto, elige Recepción y toma las fotos'}
-  if(j>=idx('taller')&&!o.mec)return puedeAsignar()?'Asigna el técnico en Unidad › Técnico principal':'Falta el técnico: pide al jefe de taller, gerente o administrador que lo asigne';
-  if(j>=idx('taller')&&!(o.chk[12]&&fotosK(o.chk[12]).some(u=>src(u))))return'Falta la foto de la bayoneta / drenado de aceite (Inspección › Motor y combustible)';
-  if(j>=idx('taller')){const f=[];o.chk.forEach((c,k)=>{if(c.e==='nr')f.push(CATS[k][0])});o.llantas.forEach(l=>{if(l.e==='nr'||!l.med||!l.des||!l.psi)f.push('llanta '+l.p.toLowerCase())});if(f.length)return'Falta clasificar (azul) o capturar en Inspección: '+f.join(', ')}
+  if(j>idx('taller')&&!o.mec)return puedeAsignar()?'Asigna el técnico en Unidad › Técnico principal':'Falta el técnico: pide al jefe de taller, gerente o administrador que lo asigne';
+  if(j>idx('taller')&&!(o.chk[12]&&fotosK(o.chk[12]).some(u=>src(u))))return'Falta la foto de la bayoneta / drenado de aceite (Inspección › Motor y combustible)';
+  if(j>idx('taller')){const f=[];o.chk.forEach((c,k)=>{if(c.e==='nr')f.push(CATS[k][0])});o.llantas.forEach(l=>{if(l.e==='nr'||!l.med||!l.des||!l.psi)f.push('llanta '+l.p.toLowerCase())});if(f.length)return'Falta clasificar (azul) o capturar en Inspección: '+f.join(', ')}
   const L=o.lineas;
-  if(o.tipo==='G'&&j>=idx('cotizacion')&&!L.some(l=>l.t==='ref'&&String(l.desc||'').trim()))return'Agrega las refacciones de la garantía (pestaña Cotización › Agregar concepto)';
-  if(j>=idx('cotizacion')){if(!L.length)return'Agrega la cotización';if(L.some(l=>l.st==='pend'))return'Hay conceptos pendientes de autorización';if(L.some(l=>l.st==='rech'&&!(l.rg&&l.mot&&l.seg&&l.rea)))return'Completa y guarda cada rechazo: motivo, fecha de seguimiento y si el cliente desea reagendar'}
+  if(o.tipo==='G'&&j>idx('cotizacion')&&!L.some(l=>l.t==='ref'&&String(l.desc||'').trim()))return'Agrega las refacciones de la garantía (pestaña Cotización › Agregar concepto)';
+  if(j>idx('cotizacion')){if(!L.length)return'Agrega la cotización';if(L.some(l=>l.st==='pend'))return'Hay conceptos pendientes de autorización';if(L.some(l=>l.st==='rech'&&!(l.rg&&l.mot&&l.seg&&l.rea)))return'Completa y guarda cada rechazo: motivo, fecha de seguimiento y si el cliente desea reagendar'}
+  autoProx(o);
   if(o.tipo!=='G'&&j>=idx('lavado')&&!(o.prox&&o.prox.f&&String(o.prox.km||'').trim()))return'Captura el próximo servicio: fecha y kilometraje (Cotización › Próximo servicio)';
+  if(dest==='entregado'&&!String(o.adic||'').trim())return'Captura los adicionales no detectados o marca «Ninguno» (Historial)';
   if(dest==='entregado'&&i<idx('lavado')&&!o.lav)return'La moto debe pasar por Lavado antes de entregarse';
   return''}
 /* ---------- Avisos con sonido cuando cambia la etapa de una orden (también en las demás pantallas con la app abierta) ---------- */
@@ -327,8 +333,8 @@ const vinN=v=>String(v||'').replace(/\s/g,'').toUpperCase(),plN=p=>{p=String(p||
 const visitas=o=>{const v=vinN(o.vin),p=plN(o.placas),V=S.orders.filter(x=>(v.length>=8&&vinN(x.vin)===v)||(p&&plN(x.placas)===p&&(!v||!vinN(x.vin)||vinN(x.vin).length<8)));if(!V.some(x=>x.folio===o.folio))V.push(o);return V.sort((a,b)=>(b.fing||b.cre||0)-(a.fing||a.cre||0))};
 function tH(o){const V=visitas(o),sin=!vinN(o.vin)&&!plN(o.placas);
   const fila=x=>{const t=tot(x),au=x.lineas.filter(l=>l.st==='aut'||l.st==='gar'),e=ETAPAS[idx(x.etapa)]||[0,x.etapa,'#475569'],ya=x.folio===o.folio;
-    return`<li class="vis${ya?' now':''}"><div class="row sp wrap"><b class="fol">${esc(x.folio)}</b><span class="chip" style="background:${e[2]};color:#fff">${esc(e[1])}</span></div><time>${esc(new Date(x.fing||x.cre||Date.now()).toLocaleDateString('es-MX',{dateStyle:'long'}))}</time><div class="mut">${esc(TIPOS[x.tipo]||x.tipo)}${x.km?' · '+esc(fmtKm(x.km))+' km':''}${x.mec?' · '+esc(x.mec):''}${x.suc&&x.suc!==o.suc?' · '+esc(x.suc):''}</div>${au.length?`<div class="vtr">${au.slice(0,4).map(l=>esc(String(l.desc).slice(0,60))).join(' · ')}${au.length>4?' · +'+(au.length-4)+' más':''}</div>`:'<div class="mut">Sin trabajos autorizados</div>'}<div class="row sp"><span class="mut">Cobrado</span><b class="fol">${money(t.aut)}</b></div>${ya?'<span class="chip g">Esta visita</span>':`<button class="btn sm" data-a="abrir" data-f="${esc(x.folio)}">Abrir orden</button>`}</li>`};
-  return`<div class="card"><div class="h">Historial de visitas de esta moto</div>${sin?'<p class="mut" style="margin:0">Captura el VIN o las placas para ver las visitas anteriores.</p>':`<p class="mut" style="margin:0">${V.length>1?V.length+' visitas registradas':'Es la primera visita registrada de esta moto.'}</p>`}<ol class="vlist">${V.map(fila).join('')}</ol></div>`}
+    return`<li class="vis${ya?' now':''}"><div class="row sp wrap"><b class="fol">${esc(x.folio)}</b><span class="chip" style="background:${e[2]};color:#fff">${esc(e[1])}</span></div><time>${esc(new Date(x.fing||x.cre||Date.now()).toLocaleDateString('es-MX',{dateStyle:'long'}))}</time><div class="mut">${esc(TIPOS[x.tipo]||x.tipo)}${x.km?' · '+esc(fmtKm(x.km))+' km':''}${x.mec?' · '+esc(x.mec):''}${x.suc&&x.suc!==o.suc?' · '+esc(x.suc):''}</div>${au.length?`<div class="vtr">${au.slice(0,4).map(l=>esc(String(l.desc).slice(0,60))).join(' · ')}${au.length>4?' · +'+(au.length-4)+' más':''}</div>`:'<div class="mut">Sin trabajos autorizados</div>'}${x.adic&&x.adic!=='Ninguno'?`<div class="mut">No detectado: ${esc(x.adic)}</div>`:''}<div class="row sp"><span class="mut">Cobrado</span><b class="fol">${money(t.aut)}</b></div>${ya?'<span class="chip g">Esta visita</span>':`<button class="btn sm" data-a="abrir" data-f="${esc(x.folio)}">Abrir orden</button>`}</li>`};
+  return`<div class="card"><div class="h">Adicionales no detectados <span class="req" title="Obligatorio para entregar">*</span></div><label class="f">Lo que no se detectó en la inspección<textarea data-p="adic">${esc(o.adic||'')}</textarea></label><div class="row wrap"><button class="btn sm" data-a="adicno">Ninguno</button></div></div><div class="card"><div class="h">Historial de visitas de esta moto</div>${sin?'<p class="mut" style="margin:0">Captura el VIN o las placas para ver las visitas anteriores.</p>':`<p class="mut" style="margin:0">${V.length>1?V.length+' visitas registradas':'Es la primera visita registrada de esta moto.'}</p>`}<ol class="vlist">${V.map(fila).join('')}</ol></div>`}
 function firmaCard(o,k,t){const f=o.firmas[k],s=f&&src(f);
   return`<div class="card"><div class="row sp"><div class="h">${t}</div><span class="chip ${s?'g':'w'}">${s?IC.ok+' Firmada':'Pendiente'}</span></div>${k!=='entrega'?`<label class="f">Nombre<input data-p="firmas.${k}.n" value="${esc(f?.n||'')}"></label>`:''}${s?`<img class="pic" data-a="zoom" alt="Firma ${t}" src="${s}">`:''}<button class="btn" data-a="firma" data-k="${k}">${s?'Firmar de nuevo':'Capturar firma'}</button></div>`}
 const fechaIso=v=>{v=String(v||'').trim();let m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''};
@@ -359,7 +365,7 @@ const repTbl=(tit,cols,rows)=>rows.length?`<div class="card"><div class="h">${ti
 const repKp=(t,v,n)=>`<div class="kp"><span>${t}</span><b>${v}</b>${n?`<small>${n}</small>`:''}</div>`;
 const repBars=(tit,vals,cap)=>`<div class="card bch"><div class="h">${tit}</div><div class="bars" role="img" aria-label="${esc(tit)}: ${vals.map(v=>v.l+' '+(v.v==null?'sin datos':v.v+'%')).join(', ')}"><div class="bax" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></div>${vals.map(v=>`<div class="bc"><div class="bv" style="height:${v.v||0}%;background:${v.c}"></div><b>${v.v==null?'—':v.v+'%'}</b><span>${v.l}</span></div>`).join('')}</div><div class="mut">${cap}</div></div>`;
 const repDon=(tit,p,sub)=>{const C=2*Math.PI*54;return`<div class="don" role="img" aria-label="${esc(tit)}: ${p}%"><svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="54" fill="none" stroke="#E2E8F0" stroke-width="16"/><circle cx="70" cy="70" r="54" fill="none" stroke="#1E56A8" stroke-width="16" stroke-dasharray="${(C*p/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 70 70)"/><text x="70" y="76" text-anchor="middle" font-size="26" font-weight="800" fill="#0F172A">${p}%</text></svg><b>${tit}</b><small>${sub}</small></div>`};
-function repSeg(L){let disp=0,cer=0,ven=0;L.forEach(o=>{o.lineas.forEach(l=>{if(l.st==='rech'||l.cerr){disp++;if(l.cerr){cer++;if(S.orders.some(x=>x.ref===o.folio&&x.tipo==='SR'))ven++}}});if(o.prox&&o.prox.f){disp++;if(o.prox.cerr){cer++;if(S.orders.some(x=>x.ref===o.folio&&x.tipo==='SP'))ven++}}});return{disp,cer,ven,pen:disp-cer}}
+function repSeg(L){let disp=0,cer=0,ven=0;L.forEach(o=>{o.lineas.forEach(l=>{if(l.st==='rech'||l.cerr){disp++;if(l.cerr){cer++;if(S.orders.some(x=>x.ref===o.folio&&x.tipo==='SR'))ven++}}});if(o.prox&&o.prox.f&&(!o.prox.af||o.etapa==='entregado')){disp++;if(o.prox.cerr){cer++;if(S.orders.some(x=>x.ref===o.folio&&x.tipo==='SP'))ven++}}});return{disp,cer,ven,pen:disp-cer}}
 function repSec(L,A){const grp=(f)=>{const m={};L.forEach(o=>{const k=f(o)||'Sin dato',g=m[k]||(m[k]={n:0,aut:0,cot:0,rech:0,ms:0,c:0,ea:0});const t=tot(o);g.n++;g.aut+=t.aut;g.cot+=t.cot;g.rech+=t.rech;if(o.auth)g.ea++;if(o.t&&o.t.acum>0){g.ms+=o.t.acum;g.c++}});return Object.entries(m).sort((a,b)=>b[1].aut-a[1].aut||b[1].n-a[1].n)};
   const T={cot:0,aut:0,gar:0,rech:0,pend:0};L.forEach(o=>{const t=tot(o);for(const k in T)T[k]+=t[k]});
   const dec=T.aut+T.rech,tasa=dec?Math.round(T.aut/dec*100):0,con=L.filter(o=>o.t&&o.t.acum>0),tp=con.length?con.reduce((a,o)=>a+o.t.acum,0)/con.length:0,ent=L.filter(o=>o.etapa==='entregado').length;
@@ -537,11 +543,11 @@ function tC(o){const G=o.tipo==='G';return`${G?garCotBan():''}<div class="q2t"><
   ${qaddH()}<div class="q2f" id="tot" role="group" aria-label="Totales de la cotización">${totH(o)}</div></div>
   ${G?'':'<div class="row wrap"><button class="btn amb" data-a="wa">Enviar visto bueno por WhatsApp</button></div>'}
   ${G?'':autCard(o)}${tFin(o)}`}
-function tFin(o){const G=o.tipo==='G';return`${G?'':`<div class="card"><div class="h">Aviso legal</div><p style="margin:0;font-size:14px">${LEYENDA}</p><button class="btn ${o.leg?'':'pri'}" data-a="leg" aria-pressed="${!!o.leg}">${o.leg?IC.ok+' Cliente informado (tocar para revertir)':'El cliente fue informado'}</button></div>`}
-  <div class="card"><div class="h">Próximo servicio <span class="req" title="Obligatorio">*</span></div><div class="g2">${inp('Fecha','prox.f',o.prox.f,'type="date"')}${inp('Kilometraje','prox.km',fmtKm(o.prox.km),'inputmode="numeric" autocomplete="off"')}</div></div>
+function tFin(o){autoProx(o);const G=o.tipo==='G';return`${G?'':`<div class="card"><div class="h">Aviso legal</div><p style="margin:0;font-size:14px">${LEYENDA}</p><button class="btn ${o.leg?'':'pri'}" data-a="leg" aria-pressed="${!!o.leg}">${o.leg?IC.ok+' Cliente informado (tocar para revertir)':'El cliente fue informado'}</button></div>`}
+  <div class="card"><div class="h">Próximo servicio <span class="req" title="Obligatorio">*</span></div><div class="g2">${inp('Fecha','prox.f',o.prox.f,'type="date"')}${inp('Kilometraje','prox.km',fmtKm(o.prox.km),'inputmode="numeric" autocomplete="off"')}</div>${G?'':`<div class="mut">Se calcula solo: ingreso + ${PROX.meses} meses y kilometraje + ${fmtKm(PROX.km)} km (lo que ocurra primero). Puedes corregirlo.</div>`}</div>
   ${!G&&idx(o.etapa)>=idx('lavado')?'<div class="row wrap"><button class="btn amb" data-a="walisto">Avisar por WhatsApp: unidad lista</button></div>':''}`}
 
-function segItems(){const r=[];mine().forEach(o=>{o.lineas.forEach((l,i)=>{if(l.st==='rech'&&!l.cerr)r.push({k:'l',o,i,l,f:l.seg||''})});if(o.prox&&o.prox.f&&!o.prox.cerr)r.push({k:'p',o,f:o.prox.f})});return r.sort((a,b)=>(a.f||'9').localeCompare(b.f||'9'))}
+function segItems(){const r=[];mine().forEach(o=>{o.lineas.forEach((l,i)=>{if(l.st==='rech'&&!l.cerr)r.push({k:'l',o,i,l,f:l.seg||''})});if(o.prox&&o.prox.f&&!o.prox.cerr&&(!o.prox.af||o.etapa==='entregado'))r.push({k:'p',o,f:o.prox.f})});return r.sort((a,b)=>(a.f||'9').localeCompare(b.f||'9'))}
 function seguimientos(){const hoy=iso(),w=addD(7),it=segItems().filter(x=>match(x.o)),G=[['Vencidos',it.filter(x=>x.f&&x.f<hoy)],['Esta semana',it.filter(x=>x.f&&x.f>=hoy&&x.f<=w)],['Más adelante',it.filter(x=>x.f&&x.f>w)],['Sin fecha',it.filter(x=>!x.f)]];
   return`<div class="ph"><h2>Seguimientos: trabajos diferidos y próximos servicios</h2></div>${G.map(([n,L])=>L.length?`<h3 class="h" style="margin:14px 0 8px">${n} <span class="cnt">${L.length}</span></h3><div class="sgg">${L.map(x=>`<div class="card"><div class="row sp"><span class="fol">${esc(x.o.folio)}</span><span class="chip ${x.f&&x.f<hoy?'r':'n'}">${x.f||'Sin fecha'}</span></div><div class="ttl">${esc(x.o.cliente||'Sin cliente')} · ${esc(x.o.modelo)}</div><div>${x.k==='l'?esc(x.l.desc)+' · '+money(imp(x.l)):'Próximo servicio'+(x.o.prox.km?' · '+esc(fmtKm(x.o.prox.km))+' km':'')}</div>${x.k==='l'?`<div class="mut">Motivo: ${esc(x.l.mot||'No registrado')}</div>`:''}
    <div class="row wrap"><button class="btn sm" style="flex:1" data-a="sgwa" data-f="${x.o.folio}" data-i="${x.i??''}" data-k="${x.k}">WhatsApp</button>${x.k==='l'?`<button class="btn sm" style="flex:1" data-a="sgre" data-f="${x.o.folio}" data-i="${x.i}">Reprogramar</button><button class="btn sm pri" style="flex:1" data-a="sgok" data-f="${x.o.folio}" data-i="${x.i}">Aceptar y crear orden</button>`:`<button class="btn sm pri" style="flex:1" data-a="sgcita" data-f="${x.o.folio}">Crear orden</button>`}<button class="btn sm" style="flex:1" data-a="sgx" data-f="${x.o.folio}" data-i="${x.i??''}" data-k="${x.k}">Descartar</button></div></div>`).join('')}</div>`:'').join('')||'<p class="mut">No hay seguimientos pendientes. Los conceptos rechazados y los próximos servicios aparecerán aquí.</p>'}`}
@@ -615,6 +621,7 @@ ${cfgContacto()}
 <div class="mut">Pendientes de sincronizar: ${S.dirty.length}</div><div class="mut">${S.inv.length?S.inv.length+' productos en el catálogo':'Sin catálogo cargado'}</div>
 <div class="mut">Identificador de versión</div><div class="ver">${esc(APP_BUILD)}</div>
 <button class="btn" data-a="catup">Actualizar catálogo</button>
+<div class="mut">Sincronización automática · ${S.dirty.length?S.dirty.length+' pendiente(s) de subir':'todo al día'}${syncMsg?' · '+esc(syncMsg):''}</div><button class="btn" data-a="syncnow">Sincronizar ahora</button>
 <button class="btn" data-a="recarga">Forzar recarga (limpiar caché de esta pestaña)</button>
 <button class="btn red" data-a="salir">Cerrar sesión</button>`}
 // ===== v46 · Formato de garantía editable por marca =====
@@ -759,6 +766,7 @@ const acts={
  pfo:d=>{const i=+d.i;pfo.has(i)?pfo.delete(i):pfo.add(i)},dsel:d=>{ds=+d.i;renderDrawer()},ddel:d=>{const o=O(D);o.danos.splice(+d.i,1);ds=-1;touch(o);renderDrawer()},
  dmark:(d,e)=>{const o=O(D),r=e.target.closest('.mw').getBoundingClientRect();(o.danos=o.danos||[]).push({x:+((e.clientX-r.left)/r.width*100).toFixed(1),y:+((e.clientY-r.top)/r.height*100).toFixed(1),t:'Rayado',n:''});ds=o.danos.length-1;touch(o);renderDrawer()},
  tcerrar:()=>{$('#toast').style.display='none'},dno:()=>cerrarAsk(null),dnop:()=>{},dsi:()=>{const i=$('#dlgi');cerrarAsk(i?i.value.trim():true)},
+ adicno:()=>{const o=O(D);if(!o)return;o.adic='Ninguno';touch(o);renderDrawer()},
  syncnow:async()=>{if(!sesion)return;toast('Sincronizando…');await sync();pintaSyn();if(/clave/i.test(syncMsg)){const k=await ask({t:'Clave del taller',m:'El servidor pide una clave: es la de TALLER_CLAVE en el Apps Script del taller.',input:'Clave',ok:'Guardar',tipo:'err'});if(k){localStorage.setItem('taller_clave',k.trim());await sync();pintaSyn()}}toast(syncMsg?'No se pudo sincronizar: '+syncMsg:'Sincronizado · '+mine().length+' órdenes en '+(S.suc||'—')+' ('+S.orders.length+' en total)')},
  lcond:d=>{const o=O(D);o.llantas[+d.i].e=d.e;touch(o);renderDrawer()},
  fdel:d=>{const o=O(D),k=d.k==='l'?o.llantas[+d.i]:d.k==='d'?o.danos[+d.i]:o.chk[+d.i],j=+d.j,u=j===0?k.f:(k.fx||[])[j-1];if(typeof u==='string'&&u&&!u.startsWith('data:'))(o.rmf=o.rmf||[]).push(u);if(j===0)k.f=(k.fx||[]).shift()||null;else k.fx.splice(j-1,1);touch(o);renderDrawer()},
@@ -914,11 +922,11 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.p==='anio')delete o.anioAuto;
   if(t.dataset.p==='marca')delete o.marcaAuto;
   if(t.dataset.p==='fcompra')delete o.fcompraAuto;
-  if(t.dataset.p){setPath(o,t.dataset.p,t.hasAttribute('data-n')?(parseFloat(String(t.value).replace(',','.'))||0):t.value);touch(o);
+  if(t.dataset.p){setPath(o,t.dataset.p,t.hasAttribute('data-n')?(parseFloat(String(t.value).replace(',','.'))||0):t.value);if(t.dataset.p==='prox.f')o.prox.af=0;if(t.dataset.p==='prox.km')o.prox.ak=0;touch(o);
    if(/^lineas\.\d+\.dm$/.test(t.dataset.p)){const l=o.lineas[+t.dataset.p.split('.')[1]];if(l){l.desc=(l.concepto||'')+(l.dm?' · '+l.dm:'')}}
    if(t.dataset.p.startsWith('lineas.')){const i=t.dataset.p.split('.')[1],el=$('#imp-'+i);if(el&&o.lineas[i])el.textContent=money(imp(o.lineas[i]));const tt=$('#tot');if(tt)tt.innerHTML=totH(o)}}
   if(t.dataset.p==='vin')aplicaVin(o,true);
-  if(['marca','modelo','anio','vin','km','comb','cliente'].includes(t.dataset.p))pintaFaltas(o);
+  if(['marca','modelo','anio','vin','km','comb','cliente','adic','prox.f','prox.km'].includes(t.dataset.p))pintaFaltas(o);
   if(t.dataset.p==='tel'&&!o.vin){clearTimeout(MOTOS.tt);const tl=nTel(o.tel);if(tl.length===10)MOTOS.tt=setTimeout(()=>buscaMotosTel(o,tl),350);else{MOTOS.sug=null;pintaSug()}}
   if(t.dataset.c){o.chk[+t.dataset.c].n=t.value;touch(o)}
   if(t.id==='q2'||t.id==='q3'){const s=t.value.toLowerCase();sug=s.length<2?[]:t.id==='q3'&&(S.mo||[]).length?moBusca(s):S.inv.filter(i=>(i.sku+' '+i.nombre).toLowerCase().includes(s)).slice(0,6);
@@ -1002,7 +1010,7 @@ function aplicarUrls(o,u){for(const k in u){const[a,b,c]=k.split('.');if(a==='fo
 let syncMsg='',syT=0,pendDr=false;
 const syncSoon=(ms=2500)=>{clearTimeout(syT);syT=setTimeout(sync,ms)};
 const escribiendo=()=>{const a=document.activeElement;return!!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#drawer'))};
-function pintaSyn(){const b=$('#synb'),s=$('#syn');if(!b||!s)return;const n=S.dirty.length;b.hidden=!n;b.textContent=n;s.classList.toggle('err',!!syncMsg);s.title=syncMsg?'Sin sincronizar: '+syncMsg:n?n+' pendientes de subir':'Sincronizado'}
+function pintaSyn(){const b=$('#synb'),s=$('#cfgb');if(!b||!s)return;const n=S.dirty.length;b.hidden=!n;b.textContent=n;s.classList.toggle('err',!!syncMsg);s.title=syncMsg?'Sin sincronizar: '+syncMsg:n?n+' pendientes de subir':'Sincronizado'}
 // Junta las fotos que otro dispositivo (p. ej. el celular) ya subió con las de esta copia, sin pisar lo que esta copia ya tiene.
 function mergeFotos(l,r){let ch=false;const rm=new Set(l.rmf||[]),ok=u=>typeof u==='string'&&u&&!u.startsWith('data:')&&!rm.has(u),vacio=x=>!(x&&(x.d||x.u));
   ['fotos','firmas'].forEach(a=>{const rr=r[a]||{};for(const k in rr){const rv=rr[k],lv=(l[a]||{})[k];if(rv&&ok(rv.u)&&vacio(lv)){(l[a]=l[a]||{})[k]=a==='firmas'?{n:(lv&&lv.n)||rv.n||'',u:rv.u}:{u:rv.u};ch=true}}});
@@ -1053,7 +1061,7 @@ async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'})
 setInterval(sync,30000);setInterval(()=>{if(view!=='board')return;document.querySelectorAll('.card.k[data-f]').forEach(el=>{const o=O(el.dataset.f),ki=el.querySelector('.ki');if(!o||!ki)return;const a=ki.querySelector('.alr');if(a)a.remove();ki.insertAdjacentHTML('beforeend',alertaH(o,!el.classList.contains('cc')))})},30000);matchMedia('(min-width:700px)').addEventListener('change',()=>{if(view==='board')renderMain()});addEventListener('resize',ajustaKan);setInterval(()=>{pintaSyn();if(pendDr&&!escribiendo()){pendDr=false;renderDrawer()}},2000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* ---------- sesión, tema y mantenimiento (estilo REPORTEADOR) ---------- */
-const SK='taller_sesion',APP_BUILD='Taller Carabela · v69 · 22-12-26';
+const SK='taller_sesion',APP_BUILD='Moto Service GC · v70 · 22-12-26';
 const leerSes=()=>{for(const st of [sessionStorage,localStorage]){try{const s=JSON.parse(st.getItem(SK));if(s&&s.token&&s.agencia&&(s.esAdmin||s.esVendedor||s.esGerente)&&!(s.duracionSesionMs&&Date.now()-s.loginTime>s.duracionSesionMs))return s}catch{}}return null};
 const borrarSes=()=>{try{sessionStorage.removeItem(SK);localStorage.removeItem(SK)}catch{}};
 const pintaLogin=()=>{$('#login').style.display=sesion?'none':'flex'};
