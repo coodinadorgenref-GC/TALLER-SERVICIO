@@ -92,7 +92,7 @@
       ? `<div class="act" role="group" aria-label="Tu respuesta para ${esc(l.desc)}">${dc('aut', 'ok', IC.ok, 'Aceptar')}${dc('rech', 'no', IC.x, 'Rechazar')}</div>`
       : `<div class="stat">${chip(LN_ST[l.st] || LN_ST.pend)}</div>`;
     const extra = pend
-      ? `<label class="mot" ${d && d.st === 'rech' ? '' : 'hidden'}>¿Por qué no? (opcional)<select data-mot>${['', ...MOTIVOS].map(m => `<option value="${esc(m)}" ${d && d.mot === m ? 'selected' : ''}>${m || 'Elige un motivo'}</option>`).join('')}</select></label>`
+      ? `<label class="mot" ${d && d.st === 'rech' ? '' : 'hidden'}>¿Por qué no? (obligatorio)<select data-mot required>${['', ...MOTIVOS].map(m => `<option value="${esc(m)}" ${d && d.mot === m ? 'selected' : ''}>${m || 'Elige un motivo'}</option>`).join('')}</select></label>`
       : (l.st === 'rech' ? `<span class="hint mot-t">${l.mot ? esc(l.mot) + '. ' : ''}Queda pendiente; tu taller te lo recordará.</span>` : '');
     const est = k ? k.c.e : 'nr';
     const urg = est === 'ur' || est === 'px' ? `<span class="urg urg-${est}">${est === 'ur' ? 'Urgente' : 'Recomendado'}</span>` : '';
@@ -172,8 +172,23 @@
     pintaTot();
     if (pend) { iniciaFirma(); const f = $('#autorizar'); if ('IntersectionObserver' in window && f) new IntersectionObserver(es => { const c = $('#cta'); if (c) c.hidden = es[0].isIntersecting; }).observe(f); }
   }
+  // Borrador de las respuestas en el teléfono: si se cierra la página o falla el envío, no se pierden.
+  const BK = 'od_' + FOLIO;
+  const completa = i => !!dec[i] && (dec[i].st !== 'rech' || !!dec[i].mot);
+  function guardaBorrador() {
+    const n = $('#nom');
+    try { localStorage.setItem(BK, JSON.stringify({ k: TOK, n: n ? n.value : '', d: Object.keys(dec).map(i => ({ desc: O.lineas[i].desc, i: +i, ...dec[i] })) })); } catch { }
+  }
+  const borraBorrador = () => { try { localStorage.removeItem(BK); } catch { } };
+  function leeBorrador(o) {
+    try {
+      const b = JSON.parse(localStorage.getItem(BK)); if (!b || b.k !== TOK) return null;
+      (b.d || []).forEach(x => { const l = (o.lineas || [])[x.i]; if (l && l.st === 'pend' && l.desc === x.desc) dec[x.i] = { st: x.st, mot: x.mot || '' }; });
+      return b;
+    } catch { return null; }
+  }
   function pintaTot() {
-    const t = totales(), L = O.lineas || [], pend = L.map((l, i) => i).filter(i => L[i].st === 'pend'), hechas = pend.filter(i => dec[i]).length;
+    const t = totales(), L = O.lineas || [], pend = L.map((l, i) => i).filter(i => L[i].st === 'pend'), hechas = pend.filter(completa).length;
     const el = $('#tot'); if (el) el.innerHTML = `<span class="big">Total a pagar ${money(t.aut)}</span>`;
     const tf = $('#total-final'); if (tf) tf.textContent = money(t.aut);
     const av = $('#avance'); if (av) av.textContent = `${hechas} de ${pend.length} contestados`;
@@ -189,13 +204,14 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('.dc');
-    if (b) { const i = +b.closest('.ln').dataset.i, st = b.dataset.d; dec[i] = dec[i] && dec[i].st === st ? undefined : { st, mot: (dec[i] && dec[i].mot) || '' }; if (!dec[i]) delete dec[i]; pintaLinea(i); pintaTot(); return; }
-    if (e.target.closest('[data-all]')) { O.lineas.forEach((l, i) => { if (l.st === 'pend') { dec[i] = { st: 'aut', mot: '' }; pintaLinea(i); } }); pintaTot(); return; }
+    if (b) { const i = +b.closest('.ln').dataset.i, st = b.dataset.d; dec[i] = dec[i] && dec[i].st === st ? undefined : { st, mot: (dec[i] && dec[i].mot) || '' }; if (!dec[i]) delete dec[i]; pintaLinea(i); pintaTot(); guardaBorrador(); return; }
+    if (e.target.closest('[data-all]')) { O.lineas.forEach((l, i) => { if (l.st === 'pend') { dec[i] = { st: 'aut', mot: '' }; pintaLinea(i); } }); pintaTot(); guardaBorrador(); return; }
     const z = e.target.closest('[data-zoom]');
     if (z) { const lb = $('#lb'), im = z.querySelector('img'); lb.querySelector('img').src = (im.currentSrc || im.src).replace('sz=w500', 'sz=w1600'); lb.querySelector('img').alt = z.getAttribute('aria-label').replace('Ampliar foto: ', ''); if (lb.showModal) lb.showModal(); return; }
     if (e.target.closest('.lb-x') || e.target === $('#lb')) $('#lb').close();
   });
-  document.addEventListener('change', e => { const s = e.target.closest('[data-mot]'); if (s) { const i = +s.closest('.ln').dataset.i; if (dec[i]) dec[i].mot = s.value; } });
+  document.addEventListener('change', e => { const s = e.target.closest('[data-mot]'); if (s) { const i = +s.closest('.ln').dataset.i; if (dec[i]) dec[i].mot = s.value; pintaTot(); guardaBorrador(); err('e-gen', ''); } });
+  document.addEventListener('input', e => { if (e.target.id === 'nom') guardaBorrador(); });
 
   /* ---------- Firma ---------- */
   function iniciaFirma() {
@@ -216,8 +232,10 @@
     ['e-nom', 'e-sig', 'e-gen'].forEach(i => err(i, ''));
     const L = O.lineas || [], faltan = L.map((l, i) => ({ l, i })).filter(x => x.l.st === 'pend' && !dec[x.i]);
     const nom = $('#nom').value.replace(/\s+/g, ' ').trim();
+    const sinMotivo = L.map((l, i) => i).filter(i => L[i].st === 'pend' && dec[i] && dec[i].st === 'rech' && !dec[i].mot);
     let primero = null;
     if (faltan.length) { err('e-gen', `Te falta contestar ${faltan.length} trabajo${faltan.length > 1 ? 's' : ''}: toca «Aceptar» o «Rechazar».`); primero = document.querySelector(`.ln[data-i="${faltan[0].i}"]`); }
+    else if (sinMotivo.length) { err('e-gen', `Falta el motivo en ${sinMotivo.length} trabajo${sinMotivo.length > 1 ? 's rechazados' : ' rechazado'}.`); primero = document.querySelector(`.ln[data-i="${sinMotivo[0]}"] [data-mot]`); }
     if (nom.length < 3) { err('e-nom', 'Escribe tu nombre completo.'); primero = primero || $('#nom'); }
     if (!ink) { err('e-sig', 'Falta tu firma.'); primero = primero || $('#sigw'); }
     if (primero) { primero.scrollIntoView({ block: 'center' }); if (primero.focus) primero.focus({ preventScroll: true }); return; }
@@ -228,7 +246,7 @@
       const r = await api.taller({ action: 'autorizarCliente', folio: FOLIO, tok: TOK, nombre: nom, firma: o2.toDataURL('image/png'),
         decisiones: L.map((l, i) => ({ i, desc: l.desc, st: dec[i] && dec[i].st, mot: dec[i] && dec[i].mot })).filter(d => d.st) });
       if (!r.success) throw new Error(r.message || 'No se pudo enviar');
-      msgOk = true; dec = {}; await cargar(); scrollTo({ top: 0 });
+      msgOk = true; dec = {}; borraBorrador(); await cargar(); scrollTo({ top: 0 });
     } catch (ex) {
       err('e-gen', String(ex.message || ex) + ' Revisa tu conexión e inténtalo de nuevo.');
       b.disabled = false; b.innerHTML = IC.pen + 'Enviar mi respuesta';
@@ -241,7 +259,12 @@
   const CK = 'oc_' + FOLIO;
   const guardaCopia = o => { try { localStorage.setItem(CK, JSON.stringify({ k: TOK, o })); } catch { } };
   const leeCopia = () => { try { const c = JSON.parse(localStorage.getItem(CK)); return c && c.k === TOK ? c.o : null; } catch { return null; } };
-  function pon(o) { O = o; O.fotos = O.fotos || {}; if (O.contacto) window.CONTACTO_PUB = { [O.suc]: O.contacto }; vista(); }
+  function pon(o) {
+    O = o; O.fotos = O.fotos || {}; if (O.contacto) window.CONTACTO_PUB = { [O.suc]: O.contacto };
+    const b = leeBorrador(O); vista();
+    if (b && b.n && $('#nom')) $('#nom').value = b.n;
+    Object.keys(dec).forEach(i => pintaLinea(+i)); pintaTot();
+  }
   // Mientras se confirma con el taller no se puede enviar: la copia guardada podría estar atrasada.
   function bloquea(t) { const b = $('#enviar'); if (!b) return; b.disabled = !!t; b.innerHTML = t || IC.pen + 'Enviar mi respuesta'; }
   async function cargar() {

@@ -840,7 +840,8 @@ const acts={
    if(!r||!r.success){toast('No se pudo dar de baja: '+((r&&r.message)||'sin respuesta'),'err');return}
    S.colab=(S.colab||[]).filter(c=>!(c.p===d.pu&&agN(c.a)===agN(S.suc)&&agN(c.n)===agN(d.nm)));save();acts.cfg();toast('Colaborador dado de baja','ok')}catch{toast('Sin conexión: no se pudo dar de baja','err')}},
  cfg:d=>{const sc0=!(d&&d.reset)&&document.querySelector('.cfg-body')?document.querySelector('.cfg-body').scrollTop:0,rp=puedeRep();if(!rp&&(cfgT==='p'||cfgT==='w'))cfgT='g';if(!esAdm()&&cfgT==='c')cfgT='g';if(cfgT==='n')cfgT='a';const T=[['g','General'],['a','Aspecto y notificaciones']].concat(esAdm()?[['c','Colaboradores']]:[]).concat(rp?[['p','Panel de control'],['w','Garantías']]:[]),B={c:cfgColab,p:cfgPanel,w:cfgGar,a:cfgAspNot,n:cfgAspNot}[cfgT]||cfgGen;
-  sheet(`<div class="cfg-top"><div class="h">Configuración</div><div class="cfg-tabs" role="tablist" aria-label="Secciones de configuración">${T.map(([k,n])=>`<button type="button" class="cfg-tab" role="tab" aria-selected="${k===cfgT}" data-a="cfgt" data-t="${k}">${n}</button>`).join('')}</div></div><div class="cfg-body" role="tabpanel">${B()}</div>`,'cfg');const nb=document.querySelector('.cfg-body');if(nb&&sc0)nb.scrollTop=sc0},
+  sheet(`<div class="cfg-top"><div class="h">Configuración</div><div class="cfg-tabs" role="tablist" aria-label="Secciones de configuración">${T.map(([k,n])=>`<button type="button" class="cfg-tab" role="tab" aria-selected="${k===cfgT}" data-a="cfgt" data-t="${k}">${n}</button>`).join('')}</div></div><div class="cfg-body" role="tabpanel">${B()}${cfgT==='g'?cfgReset():''}</div>`,'cfg');const nb=document.querySelector('.cfg-body');if(nb&&sc0)nb.scrollTop=sc0},
+ resetot:()=>reiniciaOrdenes(),
  gfset:d=>{if(!puedeRep())return;const f=gfTarget();if(!f)return;const[l,i,q]=String(d.p||'').split('.'),x=(f[l]||[])[+i];if(!x)return;let v=d.v;
   if(q==='n'){v=String(v||'').trim().replace(/\s+/g,' ');if(v.length<2){toast('El nombre debe tener al menos 2 letras','err');return acts.cfg()}}else if(q==='r')v=v?1:0;else if(q==='t'&&!GAR_T.some(t=>t[0]===v))return;else if(q!=='t')return;
   x[q]=v;gfSave()},
@@ -1030,12 +1031,13 @@ const nuevoTok=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toSt
 const paginaCliente=a=>AGENCIAS_TALLER.includes(a)?'cliente-'+a.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.html':'cliente.html';
 const linkCliente=o=>new URL(paginaCliente(o.suc),location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
 async function subirOrden(o){if(!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
-  try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){syncMsg=r.message||'error del servidor';return false}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
+  try{if(o.vb){const l=await api.taller({action:'listarOrdenes'});if(!l.success){syncMsg=l.message||'error al leer la orden';return false}const ro=(l.ordenes||[]).find(x=>x&&x.folio===o.folio);if(ro&&aplicaAuth(o,ro)){save();toast('El cliente ya respondió '+o.folio+' desde el enlace','ok')}}
+    const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){syncMsg=r.message||'error del servidor';return false}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
 // El enlace ya sirve: tiene token y la orden no tiene cambios sin subir.
 const enlaceSubido=o=>!!o.tok&&!S.dirty.includes(o.folio);
 // La autorización que el cliente hizo desde el enlace se aplica aunque la orden esté abierta o con cambios pendientes.
 function aplicaAuth(l,ro){const a=ro.auth;if(!a||(l.auth&&l.auth.t>=a.t))return false;l.auth=a;if(ro.firmas&&ro.firmas.aut)(l.firmas=l.firmas||{}).aut=ro.firmas.aut;
-  (a.d||[]).forEach(d=>{const x=l.lineas[d.i];if(x&&x.desc===d.desc){x.st=d.st;if(d.mot)x.mot=d.mot;if(d.st==='rech'&&!x.seg)x.seg=d.seg||addD(30)}});return true}
+  (a.d||[]).forEach(d=>{let x=l.lineas[d.i];if(!x||x.desc!==d.desc)x=l.lineas.find(y=>y.desc===d.desc&&y.st==='pend');if(x){x.st=d.st;if(d.mot)x.mot=d.mot;if(d.st==='rech'&&!x.seg)x.seg=d.seg||addD(30)}});return true}
 // El cliente ya decidió desde el enlace: la orden pasa sola a la columna Autorizado (también las que ya tenían la autorización guardada).
 const autoEtapa=l=>{if(!l||!l.auth||l.auth.mv)return false;l.auth.mv=1;if(idx(l.etapa)<0||idx(l.etapa)>=idx('autorizado'))return false;logH(l,'Etapa: Autorizado (el cliente autorizó desde el enlace)');l.etapa='autorizado';touch(l);return true};
 async function sync(){if(revisaInact()||!sesion||syncing||!navigator.onLine){if(sesion&&!navigator.onLine){syncMsg='sin internet';pintaSyn()}return}syncing=true;let err='';
@@ -1051,7 +1053,7 @@ async function sync(){if(revisaInact()||!sesion||syncing||!navigator.onLine){if(
       const lx=O(ro.folio);if(autoEtapa(lx)){if(D===lx.folio)chd=true;else ch=true}});
      avisaCambios(cam);sndArmed=true;if(ch)renderMain();if(chd){if(escribiendo())pendDr=true;else{renderDrawer();renderMain()}}}
    else err=r.message||'error al leer las órdenes';
-   try{const c=await api.taller({action:'leerConfig'});if(c&&c.success&&c.config){rxEtapas(c.config);rxGar(c.config);rxManual(c.config);rxContacto(c.config);rxHorarios(c.config);S.tarifas=S.tarifas||{};let ct=false;for(const k in c.config){const m=/^tarifa_mo\|(.+)$/.exec(k);if(m&&!(S.tarPend||{})[m[1]]&&S.tarifas[m[1]]!==Number(c.config[k])){S.tarifas[m[1]]=Number(c.config[k])||0;ct=true}}if(ct&&view==='rep'&&!escribiendo())renderMain()}
+   try{const c=await api.taller({action:'leerConfig'});if(c&&c.success&&c.config){rxEtapas(c.config);rxGar(c.config);rxManual(c.config);rxContacto(c.config);rxHorarios(c.config);rxReset(c.config);S.tarifas=S.tarifas||{};let ct=false;for(const k in c.config){const m=/^tarifa_mo\|(.+)$/.exec(k);if(m&&!(S.tarPend||{})[m[1]]&&S.tarifas[m[1]]!==Number(c.config[k])){S.tarifas[m[1]]=Number(c.config[k])||0;ct=true}}if(ct&&view==='rep'&&!escribiendo())renderMain()}
     if(Object.keys(S.tarPend||{}).length)await subeTarifas();if(Object.keys(pendE()).some(k=>pendE()[k]))await subeEtapas();if(S.garFmtPend)await subeGar();if(S.manualPend)await subeManual();if(Object.keys(S.contPend||{}).length)await subeContactos();if(Object.keys(S.horPend||{}).length)await subeHorarios()}catch{}
    if(!S.colabT||Date.now()-S.colabT>3e5)await leeColab();await leeMO();
    await syncCitas();
@@ -1060,6 +1062,27 @@ async function sync(){if(revisaInact()||!sesion||syncing||!navigator.onLine){if(
    save()}catch(e){err=String(e&&e.message||e)}syncMsg=err;syncing=false;pintaSyn();precargaFolios(topTipos());
   if(fotoPend){if(!err&&!S.dirty.length){fotoPend=false;fotoErr=false;toast('Foto sincronizada: ya se puede ver en la PC')}else if(err&&!fotoErr){fotoErr=true;toast('La foto quedó guardada en este dispositivo, pero no se pudo subir: '+err)}}
   if(!err&&S.dirty.length)syncSoon(2500)}
+// Borrón y cuenta nueva: cada dispositivo quita sus copias de las órdenes creadas antes del reinicio.
+function quitaOrdenes(t){const fuera=new Set(S.orders.filter(o=>(o.cre||o.fing||0)<=t).map(o=>o.folio));S.orders=S.orders.filter(o=>!fuera.has(o.folio));S.dirty=S.dirty.filter(f=>!fuera.has(f));S.folRes={};S.seq={};if(fuera.has(D))D=null;S.resetT=t;save();render()}
+function rxReset(cfg){const t=Number(cfg&&cfg.reset_ordenes)||0;if(t>(S.resetT||0))quitaOrdenes(t)}
+function descarga(nombre,datos){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(datos)],{type:'application/json'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+// Reinicio masivo de una sola vez: el botón desaparece al usarlo y, en todo caso, después del 31-dic-2026.
+const cfgReset=()=>adminReal()&&!S.resetT&&Date.now()<Date.parse('2027-01-01T06:00:00Z')?`<div class="card"><div class="h">Reiniciar órdenes de trabajo</div><div class="mut">Borra TODAS las órdenes del servidor y de este dispositivo. Antes descarga un respaldo. No se puede deshacer.</div><button type="button" class="btn red" data-a="resetot">Borrar todas las órdenes</button></div>`:'';
+async function reiniciaOrdenes(){if(!adminReal()||!cfgReset())return;if(!navigator.onLine)return toast('Necesitas internet para borrar las órdenes','err');
+  for(let n=0;syncing&&n<100;n++)await new Promise(r=>setTimeout(r,300));if(syncing)return toast('Espera a que termine de sincronizar','inf');syncing=true;
+  try{const l=await api.taller({action:'listarOrdenes'});if(!l.success)return toast('No se pudieron leer las órdenes: '+(l.message||''),'err');
+    const srv=(l.ordenes||[]).filter(o=>o&&o.folio),folios=[...new Set(srv.map(o=>o.folio).concat(S.del||[]))];
+    descarga('respaldo-ordenes-'+iso(new Date())+'.json',{fecha:new Date().toISOString(),servidor:srv,dispositivo:S.orders});
+    const v=await ask({t:'Borrar '+folios.length+' órdenes',m:'Se descargó el respaldo: revisa que esté en tus descargas. Para borrar TODO escribe BORRAR.',input:'Confirmación',ok:'Borrar todo',tipo:'err'});
+    if(String(v||'').trim().toUpperCase()!=='BORRAR')return toast('No se borró nada','inf');
+    toast('Borrando '+folios.length+' órdenes…','inf');const mal=[];let msg='';
+    for(const f of folios){try{const r=await api.taller({action:'eliminarOrden',folio:f});if(!r.success){mal.push(f);msg=r.message||''}}catch{mal.push(f);msg='sin conexión'}}
+    if(mal.length){S.orders=S.orders.filter(o=>mal.includes(o.folio)||!folios.includes(o.folio));save();render();return toast('No se borraron '+mal.length+' órdenes: '+msg,'err')}
+    const t=Date.now();S.del=[];quitaOrdenes(t);
+    let otros=false;try{const c=await api.taller({action:'guardarConfig',cfgK:'reset_ordenes',cfgV:String(t)});otros=!!(c&&c.success)}catch{}
+    $('#modal').innerHTML='';await ask({t:'Órdenes borradas',m:'Se borraron '+folios.length+' órdenes. '+(otros?'Los demás dispositivos quitarán sus copias al sincronizar.':'El servidor no guardó el aviso para los demás dispositivos: en cada uno cierra sesión y borra los datos del sitio antes de usarlo.'),ok:'Entendido'})}
+  catch{toast('No se pudo completar el borrado: revisa tu conexión','err')}
+  finally{syncing=false}}
 function rxEtapas(cfg){const k=agE(),v=k&&cfg&&cfg['etapas_cfg|'+k];if(!v||pendE()[k])return;try{const j=typeof v==='string'?JSON.parse(v):v;if(j&&typeof j==='object'&&JSON.stringify({ren:j.ren||{},extra:Array.isArray(j.extra)?j.extra:[]})!==JSON.stringify(cfgE())){S.etapasAg[k]={ren:j.ren||{},extra:Array.isArray(j.extra)?j.extra:[]};aplicaEtapas();save();if(!D&&view==='board')renderMain()}}catch{}}
 async function subeEtapas(){const P=pendE(),L=Object.keys(P).filter(k=>P[k]);if(!L.length)return'ok';let res='ok';for(const k of L){try{const c=(S.etapasAg||{})[k]||{ren:{},extra:[]},x=await api.taller({action:'guardarConfig',cfgK:'etapas_cfg|'+k,cfgV:JSON.stringify(c)});if(x&&x.success){delete P[k];save()}else if(/inv[aá]lida/i.test((x&&x.message)||''))res='viejo';else if(res==='ok')res='error'}catch{if(res==='ok')res='error'}}return res}
 async function syncCitas(){try{const rc=await api.taller({action:'listarCitas'});if(!rc||!rc.success)return;let ch=false;CT();(rc.citas||[]).forEach(r=>{if(!r||!r.id)return;const l=S.citas.find(x=>x.id===r.id);if(!l){S.citas.push(r);ch=true}else if((r.upd||0)>(l.upd||0)&&!S.cdirty.includes(l.id)){Object.assign(l,r);ch=true}});
