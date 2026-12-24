@@ -1026,7 +1026,9 @@ function mergeFotos(l,r){let ch=false;const rm=new Set(l.rmf||[]),ok=u=>typeof u
       [rk.f,...(rk.fx||[])].filter(ok).forEach(u=>{if(ll.includes(u))return;if(!lk.f)lk.f=u;else(lk.fx=lk.fx||[]).push(u);ll.push(u);ch=true})})});
   return ch}
 const nuevoTok=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const linkCliente=o=>new URL('cliente.html',location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
+// Cada agencia tiene su página de enlace para que WhatsApp muestre su logo (se generan con tools/genera_enlaces.py).
+const paginaCliente=a=>AGENCIAS_TALLER.includes(a)?'cliente-'+a.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.html':'cliente.html';
+const linkCliente=o=>new URL(paginaCliente(o.suc),location.href).href+'?o='+encodeURIComponent(o.folio)+'&k='+o.tok;
 async function subirOrden(o){if(!navigator.onLine)return false;for(let n=0;syncing&&n<50;n++)await new Promise(r=>setTimeout(r,300));
   try{const u0=o.upd,r=await api.taller({action:'guardarOrden',orden:o});if(!r.success){syncMsg=r.message||'error del servidor';return false}aplicarUrls(o,r.urls||{});if(o.upd===u0)S.dirty=S.dirty.filter(x=>x!==o.folio);save();return true}catch{return false}}
 // El enlace ya sirve: tiene token y la orden no tiene cambios sin subir.
